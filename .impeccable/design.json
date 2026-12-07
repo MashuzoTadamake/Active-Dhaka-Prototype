@@ -1,0 +1,448 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-07T16:07:26.189162+00:00",
+  "title": "Design System: Active Dhaka",
+  "extensions": {
+    "colorMeta": {
+      "background": {
+        "role": "neutral",
+        "displayName": "Background",
+        "tonalRamp": [
+          "oklch(15% 0.0041 121.56)",
+          "oklch(27% 0.0041 121.56)",
+          "oklch(38% 0.0041 121.56)",
+          "oklch(50% 0.0041 121.56)",
+          "oklch(61% 0.0041 121.56)",
+          "oklch(73% 0.0041 121.56)",
+          "oklch(84% 0.0041 121.56)",
+          "oklch(95% 0.0041 121.56)"
+        ]
+      },
+      "foreground": {
+        "role": "neutral",
+        "displayName": "Foreground",
+        "tonalRamp": [
+          "oklch(15% 0.0363 173.04)",
+          "oklch(27% 0.0363 173.04)",
+          "oklch(38% 0.0363 173.04)",
+          "oklch(50% 0.0363 173.04)",
+          "oklch(61% 0.0363 173.04)",
+          "oklch(73% 0.0363 173.04)",
+          "oklch(84% 0.0363 173.04)",
+          "oklch(95% 0.0363 173.04)"
+        ]
+      },
+      "card": {
+        "role": "neutral",
+        "displayName": "Card",
+        "tonalRamp": [
+          "oklch(15% 0.0000 89.88)",
+          "oklch(27% 0.0000 89.88)",
+          "oklch(38% 0.0000 89.88)",
+          "oklch(50% 0.0000 89.88)",
+          "oklch(61% 0.0000 89.88)",
+          "oklch(73% 0.0000 89.88)",
+          "oklch(84% 0.0000 89.88)",
+          "oklch(95% 0.0000 89.88)"
+        ]
+      },
+      "card-foreground": {
+        "role": "neutral",
+        "displayName": "Card Foreground",
+        "tonalRamp": [
+          "oklch(15% 0.0363 173.04)",
+          "oklch(27% 0.0363 173.04)",
+          "oklch(38% 0.0363 173.04)",
+          "oklch(50% 0.0363 173.04)",
+          "oklch(61% 0.0363 173.04)",
+          "oklch(73% 0.0363 173.04)",
+          "oklch(84% 0.0363 173.04)",
+          "oklch(95% 0.0363 173.04)"
+        ]
+      },
+      "primary": {
+        "role": "primary",
+        "displayName": "Primary",
+        "tonalRamp": [
+          "oklch(15% 0.0626 173.00)",
+          "oklch(27% 0.0626 173.00)",
+          "oklch(38% 0.0626 173.00)",
+          "oklch(50% 0.0626 173.00)",
+          "oklch(61% 0.0626 173.00)",
+          "oklch(73% 0.0626 173.00)",
+          "oklch(84% 0.0626 173.00)",
+          "oklch(95% 0.0626 173.00)"
+        ]
+      },
+      "primary-foreground": {
+        "role": "primary",
+        "displayName": "Primary Foreground",
+        "tonalRamp": [
+          "oklch(15% 0.0000 89.88)",
+          "oklch(27% 0.0000 89.88)",
+          "oklch(38% 0.0000 89.88)",
+          "oklch(50% 0.0000 89.88)",
+          "oklch(61% 0.0000 89.88)",
+          "oklch(73% 0.0000 89.88)",
+          "oklch(84% 0.0000 89.88)",
+          "oklch(95% 0.0000 89.88)"
+        ]
+      },
+      "secondary": {
+        "role": "secondary",
+        "displayName": "Secondary",
+        "tonalRamp": [
+          "oklch(15% 0.0130 130.78)",
+          "oklch(27% 0.0130 130.78)",
+          "oklch(38% 0.0130 130.78)",
+          "oklch(50% 0.0130 130.78)",
+          "oklch(61% 0.0130 130.78)",
+          "oklch(73% 0.0130 130.78)",
+          "oklch(84% 0.0130 130.78)",
+          "oklch(95% 0.0130 130.78)"
+        ]
+      },
+      "secondary-foreground": {
+        "role": "secondary",
+        "displayName": "Secondary Foreground",
+        "tonalRamp": [
+          "oklch(15% 0.0490 167.84)",
+          "oklch(27% 0.0490 167.84)",
+          "oklch(38% 0.0490 167.84)",
+          "oklch(50% 0.0490 167.84)",
+          "oklch(61% 0.0490 167.84)",
+          "oklch(73% 0.0490 167.84)",
+          "oklch(84% 0.0490 167.84)",
+          "oklch(95% 0.0490 167.84)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "tonalRamp": [
+          "oklch(15% 0.0082 121.63)",
+          "oklch(27% 0.0082 121.63)",
+          "oklch(38% 0.0082 121.63)",
+          "oklch(50% 0.0082 121.63)",
+          "oklch(61% 0.0082 121.63)",
+          "oklch(73% 0.0082 121.63)",
+          "oklch(84% 0.0082 121.63)",
+          "oklch(95% 0.0082 121.63)"
+        ]
+      },
+      "muted-foreground": {
+        "role": "neutral",
+        "displayName": "Muted Foreground",
+        "tonalRamp": [
+          "oklch(15% 0.0209 165.81)",
+          "oklch(27% 0.0209 165.81)",
+          "oklch(38% 0.0209 165.81)",
+          "oklch(50% 0.0209 165.81)",
+          "oklch(61% 0.0209 165.81)",
+          "oklch(73% 0.0209 165.81)",
+          "oklch(84% 0.0209 165.81)",
+          "oklch(95% 0.0209 165.81)"
+        ]
+      },
+      "accent": {
+        "role": "secondary",
+        "displayName": "Accent",
+        "tonalRamp": [
+          "oklch(15% 0.0135 134.90)",
+          "oklch(27% 0.0135 134.90)",
+          "oklch(38% 0.0135 134.90)",
+          "oklch(50% 0.0135 134.90)",
+          "oklch(61% 0.0135 134.90)",
+          "oklch(73% 0.0135 134.90)",
+          "oklch(84% 0.0135 134.90)",
+          "oklch(95% 0.0135 134.90)"
+        ]
+      },
+      "accent-foreground": {
+        "role": "secondary",
+        "displayName": "Accent Foreground",
+        "tonalRamp": [
+          "oklch(15% 0.0626 173.00)",
+          "oklch(27% 0.0626 173.00)",
+          "oklch(38% 0.0626 173.00)",
+          "oklch(50% 0.0626 173.00)",
+          "oklch(61% 0.0626 173.00)",
+          "oklch(73% 0.0626 173.00)",
+          "oklch(84% 0.0626 173.00)",
+          "oklch(95% 0.0626 173.00)"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Border",
+        "tonalRamp": [
+          "oklch(15% 0.0148 132.48)",
+          "oklch(27% 0.0148 132.48)",
+          "oklch(38% 0.0148 132.48)",
+          "oklch(50% 0.0148 132.48)",
+          "oklch(61% 0.0148 132.48)",
+          "oklch(73% 0.0148 132.48)",
+          "oklch(84% 0.0148 132.48)",
+          "oklch(95% 0.0148 132.48)"
+        ]
+      },
+      "input": {
+        "role": "neutral",
+        "displayName": "Input",
+        "tonalRamp": [
+          "oklch(15% 0.0160 139.44)",
+          "oklch(27% 0.0160 139.44)",
+          "oklch(38% 0.0160 139.44)",
+          "oklch(50% 0.0160 139.44)",
+          "oklch(61% 0.0160 139.44)",
+          "oklch(73% 0.0160 139.44)",
+          "oklch(84% 0.0160 139.44)",
+          "oklch(95% 0.0160 139.44)"
+        ]
+      },
+      "ring": {
+        "role": "primary",
+        "displayName": "Ring",
+        "tonalRamp": [
+          "oklch(15% 0.0769 165.63)",
+          "oklch(27% 0.0769 165.63)",
+          "oklch(38% 0.0769 165.63)",
+          "oklch(50% 0.0769 165.63)",
+          "oklch(61% 0.0769 165.63)",
+          "oklch(73% 0.0769 165.63)",
+          "oklch(84% 0.0769 165.63)",
+          "oklch(95% 0.0769 165.63)"
+        ]
+      },
+      "amber": {
+        "role": "secondary",
+        "displayName": "Amber",
+        "tonalRamp": [
+          "oklch(15% 0.1342 87.40)",
+          "oklch(27% 0.1342 87.40)",
+          "oklch(38% 0.1342 87.40)",
+          "oklch(50% 0.1342 87.40)",
+          "oklch(61% 0.1342 87.40)",
+          "oklch(73% 0.1342 87.40)",
+          "oklch(84% 0.1342 87.40)",
+          "oklch(95% 0.1342 87.40)"
+        ]
+      },
+      "amber-foreground": {
+        "role": "secondary",
+        "displayName": "Amber Foreground",
+        "tonalRamp": [
+          "oklch(15% 0.0370 144.67)",
+          "oklch(27% 0.0370 144.67)",
+          "oklch(38% 0.0370 144.67)",
+          "oklch(50% 0.0370 144.67)",
+          "oklch(61% 0.0370 144.67)",
+          "oklch(73% 0.0370 144.67)",
+          "oklch(84% 0.0370 144.67)",
+          "oklch(95% 0.0370 144.67)"
+        ]
+      },
+      "supporting-text": {
+        "role": "neutral",
+        "displayName": "Supporting Text",
+        "tonalRamp": [
+          "oklch(15% 0.0367 143.63)",
+          "oklch(27% 0.0367 143.63)",
+          "oklch(38% 0.0367 143.63)",
+          "oklch(50% 0.0367 143.63)",
+          "oklch(61% 0.0367 143.63)",
+          "oklch(73% 0.0367 143.63)",
+          "oklch(84% 0.0367 143.63)",
+          "oklch(95% 0.0367 143.63)"
+        ]
+      },
+      "hero-surface": {
+        "role": "neutral",
+        "displayName": "Hero Surface",
+        "tonalRamp": [
+          "oklch(15% 0.0132 106.65)",
+          "oklch(27% 0.0132 106.65)",
+          "oklch(38% 0.0132 106.65)",
+          "oklch(50% 0.0132 106.65)",
+          "oklch(61% 0.0132 106.65)",
+          "oklch(73% 0.0132 106.65)",
+          "oklch(84% 0.0132 106.65)",
+          "oklch(95% 0.0132 106.65)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Home display",
+        "purpose": "Home headline; see DESIGN.md for responsive overrides."
+      },
+      "headline": {
+        "displayName": "Route headline",
+        "purpose": "Primary route headings."
+      },
+      "section": {
+        "displayName": "Section heading",
+        "purpose": "Discovery sections."
+      },
+      "title": {
+        "displayName": "Activity title",
+        "purpose": "Activity card headings."
+      },
+      "body": {
+        "displayName": "Base body",
+        "purpose": "Default body type; explanatory copy has contextual size and leading."
+      },
+      "label": {
+        "displayName": "Control label",
+        "purpose": "Shared button labels."
+      }
+    },
+    "shadows": [
+      {
+        "name": "home-search",
+        "value": "0 7px 25px #324a3010",
+        "purpose": "Home grouped search only."
+      },
+      {
+        "name": "home-note",
+        "value": "0 8px 22px #253b2820",
+        "purpose": "Floating home note only."
+      }
+    ],
+    "motion": [
+      {
+        "name": "navigation-color",
+        "value": "color 0.15s",
+        "purpose": "Desktop link hover."
+      },
+      {
+        "name": "surface-state",
+        "value": "0.2s",
+        "purpose": "Category backgrounds and borders; activity card borders."
+      },
+      {
+        "name": "photo-hover",
+        "value": "transform 0.35s cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Activity photo hover scale 1.035."
+      },
+      {
+        "name": "note-arrive",
+        "value": "0.8s cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Home note entrance; disabled for reduced motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "mobile-max",
+        "value": "700px"
+      },
+      {
+        "name": "tablet-max",
+        "value": "900px"
+      },
+      {
+        "name": "compact-desktop-max",
+        "value": "1150px"
+      },
+      {
+        "name": "wide-min",
+        "value": "1500px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Shared Button variant; default size.",
+      "html": "<button class=\"ds-button-primary\">Explore activities</button>",
+      "css": ".ds-button-primary{font-family:var(--font-sans,\"DM Sans\",sans-serif);display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;border:0;border-radius:8px;font-size:14px;line-height:20px;font-weight:600;height:44px;padding:8px 20px;cursor:pointer;transition:color 150ms cubic-bezier(.4,0,.2,1),background-color 150ms cubic-bezier(.4,0,.2,1),border-color 150ms cubic-bezier(.4,0,.2,1);background:var(--primary);color:var(--primary-foreground);}.ds-button-primary:hover{background:color-mix(in oklab,var(--primary) 90%,transparent);}.ds-button-primary:focus-visible{outline:none;box-shadow:0 0 0 2px var(--background),0 0 0 4px var(--ring);}.ds-button-primary:disabled{pointer-events:none;opacity:.5;}@media(prefers-reduced-motion:reduce){.ds-button-primary{transition-duration:0s;}}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Shared Button variant; default size.",
+      "html": "<button class=\"ds-button-secondary\">View profile</button>",
+      "css": ".ds-button-secondary{font-family:var(--font-sans,\"DM Sans\",sans-serif);display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;border:0;border-radius:8px;font-size:14px;line-height:20px;font-weight:600;height:44px;padding:8px 20px;cursor:pointer;transition:color 150ms cubic-bezier(.4,0,.2,1),background-color 150ms cubic-bezier(.4,0,.2,1),border-color 150ms cubic-bezier(.4,0,.2,1);background:var(--secondary);color:var(--secondary-foreground);}.ds-button-secondary:hover{background:color-mix(in oklab,var(--secondary) 80%,transparent);}.ds-button-secondary:focus-visible{outline:none;box-shadow:0 0 0 2px var(--background),0 0 0 4px var(--ring);}.ds-button-secondary:disabled{pointer-events:none;opacity:.5;}@media(prefers-reduced-motion:reduce){.ds-button-secondary{transition-duration:0s;}}"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Shared Button variant; default size.",
+      "html": "<button class=\"ds-button-outline\">View details</button>",
+      "css": ".ds-button-outline{font-family:var(--font-sans,\"DM Sans\",sans-serif);display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;border:0;border-radius:8px;font-size:14px;line-height:20px;font-weight:600;height:44px;padding:8px 20px;cursor:pointer;transition:color 150ms cubic-bezier(.4,0,.2,1),background-color 150ms cubic-bezier(.4,0,.2,1),border-color 150ms cubic-bezier(.4,0,.2,1);border:1px solid var(--input);background:var(--background);color:var(--foreground);}.ds-button-outline:hover{background:var(--accent);}.ds-button-outline:focus-visible{outline:none;box-shadow:0 0 0 2px var(--background),0 0 0 4px var(--ring);}.ds-button-outline:disabled{pointer-events:none;opacity:.5;}@media(prefers-reduced-motion:reduce){.ds-button-outline{transition-duration:0s;}}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Shared Button variant; default size.",
+      "html": "<button class=\"ds-button-ghost\">Go back</button>",
+      "css": ".ds-button-ghost{font-family:var(--font-sans,\"DM Sans\",sans-serif);display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;border:0;border-radius:8px;font-size:14px;line-height:20px;font-weight:600;height:44px;padding:8px 20px;cursor:pointer;transition:color 150ms cubic-bezier(.4,0,.2,1),background-color 150ms cubic-bezier(.4,0,.2,1),border-color 150ms cubic-bezier(.4,0,.2,1);background:transparent;color:var(--foreground);}.ds-button-ghost:hover{background:var(--accent);}.ds-button-ghost:focus-visible{outline:none;box-shadow:0 0 0 2px var(--background),0 0 0 4px var(--ring);}.ds-button-ghost:disabled{pointer-events:none;opacity:.5;}@media(prefers-reduced-motion:reduce){.ds-button-ghost{transition-duration:0s;}}"
+    },
+    {
+      "name": "Amber Button",
+      "kind": "button",
+      "refersTo": "button-amber",
+      "description": "Shared Button variant; default size.",
+      "html": "<button class=\"ds-button-amber\">Find your next activity</button>",
+      "css": ".ds-button-amber{font-family:var(--font-sans,\"DM Sans\",sans-serif);display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;border:0;border-radius:8px;font-size:14px;line-height:20px;font-weight:600;height:44px;padding:8px 20px;cursor:pointer;transition:color 150ms cubic-bezier(.4,0,.2,1),background-color 150ms cubic-bezier(.4,0,.2,1),border-color 150ms cubic-bezier(.4,0,.2,1);background:var(--amber);color:var(--amber-foreground);}.ds-button-amber:hover{background:color-mix(in oklab,var(--amber) 85%,transparent);}.ds-button-amber:focus-visible{outline:none;box-shadow:0 0 0 2px var(--background),0 0 0 4px var(--ring);}.ds-button-amber:disabled{pointer-events:none;opacity:.5;}@media(prefers-reduced-motion:reduce){.ds-button-amber{transition-duration:0s;}}"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Shared 44px text field; Explore supplies its own size override.",
+      "html": "<label for=\"ds-interest\" class=\"ds-input-label\">Activity interest</label><input id=\"ds-interest\" class=\"ds-input\" placeholder=\"What would you like to try?\">",
+      "css": ".ds-input-label{font-family:var(--font-sans,\"DM Sans\",sans-serif);display:block;font-size:12px;margin-bottom:8px;color:var(--foreground);}.ds-input{font-family:var(--font-sans,\"DM Sans\",sans-serif);display:flex;height:44px;width:100%;border-radius:8px;border:1px solid var(--input);background:var(--card);color:var(--foreground);padding:0 12px;font-size:14px;line-height:20px;outline:none;caret-color:var(--primary);}.ds-input::placeholder{color:var(--muted-foreground);}.ds-input:focus-visible{box-shadow:0 0 0 2px var(--ring);}.ds-input:disabled{opacity:.5;}"
+    },
+    {
+      "name": "Badge",
+      "kind": "chip",
+      "refersTo": "badge",
+      "description": "Static label; category and status classes override the default colors.",
+      "html": "<span class=\"ds-badge\">Sample listing</span>",
+      "css": ".ds-badge{font-family:var(--font-sans,\"DM Sans\",sans-serif);display:inline-flex;align-items:center;gap:4px;border-radius:9999px;background:var(--secondary);color:var(--secondary-foreground);padding:4px 10px;font-size:12px;line-height:16px;font-weight:500;}"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Shared unpadded surface; the preview adds content with its own 20px inset.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-card-content\"><h3 class=\"ds-card-title\">A new interest starts here</h3><p class=\"ds-card-copy\">Fictional demonstration content.</p></div></div>",
+      "css": ".ds-card{border-radius:16px;border:1px solid var(--border);background:var(--card);color:var(--card-foreground);}.ds-card-content{padding:20px;}.ds-card-title{font-family:Manrope,sans-serif;font-size:16px;font-weight:750;line-height:1.5;letter-spacing:-.02em;margin:0;}.ds-card-copy{font-family:var(--font-sans,\"DM Sans\",sans-serif);font-size:13px;line-height:1.65;color:var(--supporting-text,#596b58);margin:9px 0 0;}"
+    },
+    {
+      "name": "Desktop Navigation",
+      "kind": "nav",
+      "refersTo": "navigation",
+      "description": "Current route is bold teal with a small dot; mobile uses the existing stacked menu.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Main\"><a href=\"#home\" aria-current=\"page\">Home</a><a href=\"#explore\">Explore activities</a><a href=\"#activities\">My activities</a></nav>",
+      "css": ".ds-nav{display:flex;gap:30px;align-items:center;}.ds-nav a{font-family:var(--font-sans,\"DM Sans\",sans-serif);font-size:13px;position:relative;color:#596b58;padding:12px 0;text-decoration:none;transition:color .15s;}.ds-nav a[aria-current=\"page\"]{color:var(--primary);font-weight:700;}.ds-nav a[aria-current=\"page\"]::after{content:\"\";position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:4px;height:4px;border-radius:50%;background:var(--primary);}.ds-nav a:hover{color:var(--primary);}.ds-nav a:focus-visible{outline:2px solid #32725b;outline-offset:4px;}@media(prefers-reduced-motion:reduce){.ds-nav a{transition-duration:0s;}}"
+    }
+  ],
+  "narrative": {
+    "overview": "The confirmed identity is a modern, polished SaaS interface with deep teal, off-white, warm amber, simple English, generous spacing, and equally visible demo roles. This document records the implemented system rather than adding a new creative metaphor.\n\nObserved character: welcoming and restrained. Manrope headings, quiet green neutrals, outlined white cards, illustrative photography, and small Lucide icons carry the interface. Discovery views have generous space; workspaces use the same controls in denser lists and tables.",
+    "keyCharacteristics": [
+      "Deep teal actions and warm amber accents.",
+      "Clear heading hierarchy and short, practical labels.",
+      "Fine borders and rounded surfaces with little resting shadow.",
+      "Responsive navigation and equal access to all four demo roles."
+    ],
+    "rules": [],
+    "dos": [
+      "Do reuse the existing token roles, shared controls, and responsive thresholds.",
+      "Do keep practical labels in simple English and all four demo roles equally visible.",
+      "Do keep age, sample-data, and sample-verification labels readable alongside the content they explain.",
+      "Do preserve keyboard focus, reduced-motion behavior, and mobile navigation."
+    ],
+    "donts": [
+      "Don't introduce a different accent palette or heading family for individual roles.",
+      "Don't turn local photo corners, floating notes, or search shadows into universal surface rules.",
+      "Don't replace written status or eligibility information with color or icons alone."
+    ]
+  }
+}

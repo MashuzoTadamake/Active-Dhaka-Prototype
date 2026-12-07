@@ -1,0 +1,319 @@
+import { type FormEvent, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Bike,
+  BookOpen,
+  Check,
+  ChevronDown,
+  Compass,
+  HeartHandshake,
+  Leaf,
+  MapPin,
+  Palette,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  Users,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ActivityCard } from "@/components/activity-card";
+import { categories, activities } from "@/data/demo";
+import { categoryLabels } from "@/lib/activities";
+import type { CategoryId } from "@/types";
+
+const categoryIcons = {
+  sports: Bike,
+  arts: Palette,
+  learning: BookOpen,
+  volunteering: HeartHandshake,
+  outdoors: Leaf,
+  community: Users,
+};
+const neighborhoods = [
+  "Aftabnagar",
+  "Dhanmondi",
+  "Uttara",
+  "Mirpur",
+  "Badda",
+  "Gulshan",
+  "Mohammadpur",
+];
+
+export function HomePage() {
+  const [query, setQuery] = useState("");
+  const [neighborhood, setNeighborhood] = useState("");
+  const navigate = useNavigate();
+  function search(event: FormEvent) {
+    event.preventDefault();
+    const params = new URLSearchParams();
+    if (query.trim()) params.set("q", query.trim());
+    if (neighborhood) params.set("neighborhood", neighborhood);
+    navigate(`/explore?${params}`);
+  }
+  return (
+    <>
+      <section className="hero">
+        <div className="site-container hero-grid">
+          <div className="hero-content">
+            <h1>
+              A little curiosity.
+              <br />A more <span>active life.</span>
+            </h1>
+            <p className="hero-description">
+              Find your people. Try something new. Discover activities in Dhaka
+              that fit your age, interests, and everyday life.
+            </p>
+            <form className="hero-search" onSubmit={search}>
+              <div className="search-query">
+                <Search size={19} />
+                <label className="sr-only" htmlFor="home-search">
+                  What would you like to try?
+                </label>
+                <input
+                  id="home-search"
+                  placeholder="What would you like to try?"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </div>
+              <div className="search-location">
+                <MapPin size={17} />
+                <label className="sr-only" htmlFor="home-neighborhood">
+                  Neighborhood
+                </label>
+                <select
+                  id="home-neighborhood"
+                  value={neighborhood}
+                  onChange={(e) => setNeighborhood(e.target.value)}
+                >
+                  <option value="">All Dhaka</option>
+                  {neighborhoods.map((n) => (
+                    <option key={n}>{n}</option>
+                  ))}
+                </select>
+                <ChevronDown size={13} />
+              </div>
+              <Button type="submit" size="icon" aria-label="Search activities">
+                <ArrowRight />
+              </Button>
+            </form>
+            <div className="popular-searches">
+              <span>A little inspiration:</span>
+              {(["sports", "arts", "volunteering"] as CategoryId[]).map((c) => (
+                <Link key={c} to={`/explore?category=${c}`}>
+                  {categoryLabels[c]}
+                  <ArrowUpRight size={12} />
+                </Link>
+              ))}
+            </div>
+            <div className="hero-assurance">
+              <ShieldCheck size={18} />
+              <span>Age-aware discovery</span>
+              <span className="small-dot" />
+              <span>Organizer verification preview</span>
+            </div>
+          </div>
+          <div className="hero-visual">
+            <div className="hero-photo">
+              <img
+                src="/images/community.jpg"
+                alt="Illustrative photo of friends enjoying time together outdoors"
+                width="1200"
+                height="800"
+                fetchPriority="high"
+              />
+            </div>
+            <div className="hero-note">
+              <span className="hero-note-icon">
+                <Sparkles size={21} />
+              </span>
+              <div>
+                <strong>Less scrolling. More living.</strong>
+                <span>There’s a whole city to discover.</span>
+              </div>
+            </div>
+            <div className="hero-sticker">
+              <Compass size={24} />
+              <span>
+                Go on.
+                <br />
+                Try something new.
+              </span>
+            </div>
+            <span className="photo-disclaimer">
+              Illustrative photography · fictional activities
+            </span>
+          </div>
+        </div>
+      </section>
+      <section className="category-section site-container">
+        <div className="section-heading">
+          <div>
+            <h2>What moves you?</h2>
+            <p>
+              A familiar interest or a fresh start. There’s a place for both.
+            </p>
+          </div>
+          <Link className="text-link" to="/explore">
+            Explore all activities <ArrowUpRight size={17} />
+          </Link>
+        </div>
+        <div className="category-grid">
+          {categories.map((category) => {
+            const Icon = categoryIcons[category.id];
+            return (
+              <Link
+                key={category.id}
+                to={`/explore?category=${category.id}`}
+                className={`category-tile tile-${category.id}`}
+              >
+                <span className="category-icon">
+                  <Icon size={25} strokeWidth={1.6} />
+                </span>
+                <strong>{category.name}</strong>
+                <span>
+                  {
+                    activities.filter(
+                      (a) =>
+                        a.categoryId === category.id &&
+                        a.publicationState === "published",
+                    ).length
+                  }{" "}
+                  sample{" "}
+                  {activities.filter(
+                    (a) =>
+                      a.categoryId === category.id &&
+                      a.publicationState === "published",
+                  ).length === 1
+                    ? "activity"
+                    : "activities"}{" "}
+                  <ArrowUpRight size={13} />
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+      <section className="featured-section">
+        <div className="site-container">
+          <div className="section-heading">
+            <div>
+              <h2>Your next good plan starts here.</h2>
+              <p>
+                A few ideas to get you out there. All listings are demonstration
+                content.
+              </p>
+            </div>
+            <Link className="text-link" to="/explore">
+              View all activities <ArrowUpRight size={17} />
+            </Link>
+          </div>
+          <div className="activity-grid">
+            {activities.slice(0, 3).map((activity) => (
+              <ActivityCard activity={activity} key={activity.id} />
+            ))}
+          </div>
+          <p className="verification-footnote">
+            <ShieldCheck size={14} />
+            Shield icons represent sample organizer verification. No organizer
+            has been verified in real life.
+          </p>
+        </div>
+      </section>
+      <section className="site-container thoughtful-section">
+        <div className="thoughtful-intro">
+          <span className="thoughtful-mark">
+            <HeartHandshake size={34} strokeWidth={1.4} />
+          </span>
+          <h2>
+            A little more thought.
+            <br />A better way to explore.
+          </h2>
+          <p>
+            Built around the things that matter when finding something for
+            yourself or your family.
+          </p>
+          <Link className="text-link" to="/profile">
+            Meet your demo profile <ArrowUpRight size={17} />
+          </Link>
+        </div>
+        <div className="thoughtful-list">
+          <div>
+            <span>
+              <Users size={21} />
+            </span>
+            <div>
+              <h3>The right fit for your age</h3>
+              <p>
+                See age ranges and guardian requirements before you make a plan.
+              </p>
+            </div>
+          </div>
+          <div>
+            <span>
+              <ShieldCheck size={21} />
+            </span>
+            <div>
+              <h3>Know who’s behind it</h3>
+              <p>
+                Clear organizer details and sample verification labels, all in
+                one place.
+              </p>
+            </div>
+          </div>
+          <div>
+            <span>
+              <Check size={21} />
+            </span>
+            <div>
+              <h3>Your interests. Your pace.</h3>
+              <p>
+                A foundation for personal discovery, with no real sign-up
+                required.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section className="site-container role-section">
+        <div className="role-section-heading">
+          <h2>One city. Different ways to take part.</h2>
+          <p>Explore every side of the prototype.</p>
+        </div>
+        <div className="role-links">
+          {[
+            ["Participant", "Your next plan", "/my-activities"],
+            ["Guardian", "Explore for your family", "/profile"],
+            ["Organizer", "Bring people together", "/organizer"],
+            ["Admin", "See the review process", "/admin"],
+          ].map(([name, text, to]) => (
+            <Link key={name} to={to}>
+              <span>{name}</span>
+              <strong>{text}</strong>
+              <ArrowUpRight size={20} />
+            </Link>
+          ))}
+        </div>
+      </section>
+      <section className="site-container">
+        <div className="community-cta">
+          <div>
+            <h2>
+              Your city has more
+              <br />
+              in store for you.
+            </h2>
+            <p>Start with an interest. See where it takes you.</p>
+          </div>
+          <Button variant="amber" size="lg" asChild>
+            <Link to="/explore">
+              Find your next activity <ArrowRight />
+            </Link>
+          </Button>
+        </div>
+      </section>
+    </>
+  );
+}

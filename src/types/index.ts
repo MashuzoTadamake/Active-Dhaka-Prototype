@@ -1,0 +1,83 @@
+export type DemoRole = "participant" | "guardian" | "organizer" | "admin";
+export type PublicationState = "draft" | "pending" | "published" | "rejected";
+export type CategoryId =
+  "sports" | "arts" | "learning" | "volunteering" | "outdoors" | "community";
+
+export interface Category {
+  id: CategoryId;
+  name: string;
+  description: string;
+}
+
+export interface Activity {
+  id: string;
+  title: string;
+  categoryId: CategoryId;
+  description: string;
+  neighborhood: string;
+  venue: string;
+  startsAt: string;
+  endsAt: string;
+  fee: number;
+  currency: "BDT";
+  minAge: number;
+  maxAge: number | null;
+  guardianRequired: boolean;
+  organizerId: string;
+  publicationState: PublicationState;
+  capacity: number;
+  image: string;
+  imageAlt: string;
+  isDemo: true;
+}
+
+export interface UserProfile {
+  id: string;
+  displayName: string;
+  age: number;
+  neighborhood: string;
+  interests: CategoryId[];
+  guardianId?: string;
+  isDemo: true;
+}
+
+export interface GuardianProfile {
+  id: string;
+  displayName: string;
+  dependentIds: string[];
+  relationship: string;
+  isDemo: true;
+}
+
+export interface Organizer {
+  id: string;
+  name: string;
+  description: string;
+  neighborhood: string;
+  verificationStatus: "verified" | "pending" | "unverified";
+  isDemo: true;
+}
+
+export interface SavedActivity {
+  id: string;
+  userId: string;
+  activityId: string;
+  savedAt: string;
+}
+
+export interface InterestRecord {
+  id: string;
+  userId: string;
+  activityId: string;
+  createdAt: string;
+  status: "interested" | "withdrawn";
+}
+
+export interface ActivitySubmission {
+  id: string;
+  activityId: string;
+  organizerId: string;
+  submittedAt: string | null;
+  status: PublicationState;
+  reviewNote?: string;
+}
