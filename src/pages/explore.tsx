@@ -4,8 +4,8 @@ import { ActivityCard } from "@/components/activity-card";
 import { PageHeading } from "@/components/page-parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useDiscoveryProfile } from "@/components/demo-context";
-import { activities, categories } from "@/data/demo";
+import { useDemo } from "@/components/demo-context";
+import { categories } from "@/data/demo";
 import {
   categoryLabels,
   filterActivities,
@@ -26,13 +26,16 @@ const filterKeys = [
   "to",
   "sort",
 ] as const;
-const neighborhoods = [
-  ...new Set(activities.map((a) => a.neighborhood)),
-].sort();
-
 export function ExplorePage() {
   const [params, setParams] = useSearchParams();
-  const profile = useDiscoveryProfile();
+  const { profile, activities } = useDemo();
+  const neighborhoods = [
+    ...new Set(
+      activities
+        .filter((a) => a.publicationState === "published")
+        .map((a) => a.neighborhood),
+    ),
+  ].sort();
   const filters: DiscoveryFilters = Object.fromEntries(
     filterKeys.map((key) => [key, params.get(key) ?? ""]),
   );
@@ -275,8 +278,7 @@ export function ExplorePage() {
       )}
       <p className="page-end-note">
         All events, prices, availability, and verification labels are fictional.
-        Sample dates: January–February 2027. Saving or marking interest never
-        reserves a place.
+        Saving or marking interest never reserves a place.
       </p>
     </div>
   );

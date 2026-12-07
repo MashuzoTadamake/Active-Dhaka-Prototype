@@ -25,7 +25,7 @@ Vite prints the development URL. The production build is written to `dist/`.
 - Shared Save and Interested actions work on cards and details. My Activities offers upcoming saved, all saved, and interested views, including persistent removals and empty lists.
 - Matching explanations use explicit age, interest, budget, and area rules. No machine learning or numerical recommendation score is used.
 - Registration preview explains what a real organizer would handle. It creates no booking, reserves no seat, sends no details, and takes no payment. Past, started, full, and deadline-closed samples explain why the preview is unavailable.
-- All 15 listings remain fictional. Only 12 published activities appear in public discovery; all publication states remain visible in read-only admin/organizer previews.
+- The 15 original listings are fictional, with 12 initially published. Organizer submissions and admin decisions update the shared catalog. Public discovery shows published listings only.
 - No backend, database, external authentication, payment system, dependency, route, or application module was added for the profile experience. Existing models, context, helpers, and components were extended.
 
 ## Working user journey
@@ -56,6 +56,15 @@ These counts describe age suitability, not live seat availability or registratio
 
 The preview is on `/profile`, updates immediately for the active person, and sends nothing. These are proposed prototype rules, not legal compliance or secure privacy controls. Addresses use the reserved `.invalid` domain; phone placeholders contain `XXX` and cannot be called. No real personal data is collected.
 
+## Organizer-to-user demo
+
+1. Open the organizer workspace and create an activity for Neighbourhood Circle. Enter fictional details and use Dhaka local time. Submit to put the activity in the Pending queue.
+2. Open the admin workspace, expand the listing details, and approve to publish. To reject instead, enter a reason. The organizer sees that reason and can edit and resubmit. Editing a published listing also sends it back to review.
+3. Find the published activity in Explore with an eligible profile and mark Interested. In the organizer workspace, expand the listing’s Interested users preview. The preview applies the existing age rules and the adult sharing preference.
+4. Use Reset Demo Data in the workspace and confirm to restore the original examples. This clears custom listings and review decisions, profile selections, saved activities, and interests from this browser.
+
+The shared catalog persists listing changes in `active-dhaka:listings:v1`. The demo starts with seeded Pending and Rejected submissions and calculates dashboard counts from the current catalog. Editing a listing retains its ID and associated interest records. The 80-layout browser test also exercises the submission, rejection, editing, approval, interest, and reset journey.
+
 ## Browser demo state
 
 - `active-dhaka:demo-role:v1` stores the role preview preference.
@@ -63,7 +72,7 @@ The preview is on `/profile`, updates immediately for the active person, and sen
 - `active-dhaka:activities:v2:<profile-id>` stores `{ savedIds, interestedIds }` separately for Riya, Nabil, and Ariyan. A guardian and a linked minor intentionally use the same minor collection.
 - Prompt 2’s `active-dhaka:activities:v1` shared record remains intact and is read only as legacy adult data when no v2 adult record exists. Saving an empty v2 adult list prevents old data from reappearing. Other profiles never inherit that shared record.
 - A fresh browser starts with fictional example selections belonging to each profile. An intentionally empty saved collection stays empty after refresh.
-- Stored activity IDs are validated and deduplicated; unknown and unpublished IDs are discarded. Malformed or inaccessible storage displays an explanation. Actions remain usable in memory when writing fails.
+- Stored activity IDs are validated and deduplicated; unknown IDs are discarded. A listing temporarily hidden during review keeps its saved and interested records. Malformed or inaccessible storage displays an explanation. Actions remain usable in memory when writing fails.
 - This state belongs to the browser, not an authenticated account. Other tabs are not synchronized live; reload to read another tab’s changes. Clearing site data resets the examples.
 
 ## Routes
@@ -75,8 +84,8 @@ The preview is on `/profile`, updates immediately for the active person, and sen
 | `/activities/:activityId` | Published sample activity details |
 | `/my-activities` | Persistent saved/interested collection and upcoming view |
 | `/profile` | Four demo identities, proposed organizer-data preview, and guardian management of linked minors |
-| `/organizer` | Sample organizer verification and submission states |
-| `/admin` | All sample listings and organizer verification overview |
+| `/organizer` | Create and edit listings, track review decisions, and preview interests |
+| `/admin` | Review the Pending queue and see approved, rejected, and draft listings |
 
 All routes are accessible to everyone in this academic demo. A role change is a UI preview, **not authentication, authorization, or privacy protection**. Nothing registers a participant, verifies an organizer, sends a message, or takes payment. Role/profile preferences, the voluntary fictional sharing choice, and per-profile activity IDs are written to localStorage. Matching uses filters and the active fictional profile. These controls simulate permissions only; real profile editing, authentication, and guardian consent remain outside scope.
 
@@ -119,7 +128,7 @@ DESIGN.md                 Implemented visual system and extension guidance
 
 ## Ready for the next prompt
 
-The four-identity switcher, linked-minor dashboard, per-profile collections, age explanations, and proposed organizer-information rules are working. Extend the existing models and helpers for an explicit demo guardian-consent workflow or organizer/admin review. Editable real accounts, secure permissions, actual registration, and legal compliance are not implemented.
+The four-identity switcher, linked-minor dashboard, per-profile collections, age explanations, and proposed organizer-information rules are working. Extend the existing models and helpers for an explicit demo guardian-consent workflow. Editable real accounts, secure permissions, actual registration, and legal compliance are not implemented.
 
 The browser collection stores IDs rather than copying activity objects, so deadline/venue updates appear everywhere. Available seats remain static fictional values and never decrement on Save, Interested, or registration preview. Live multi-tab synchronization and real message delivery remain outside scope.
 
@@ -133,7 +142,7 @@ The optional browser check requires a running development server, an already ins
 PLAYWRIGHT_MODULE=/path/to/playwright-core BROWSER_BIN=/path/to/chromium node tests/browser-check.cjs
 ```
 
-It checks all four identities over 80 route/viewport combinations (320, 390, 768, 1440px), immediate eligibility updates, guardian child switching, privacy previews and adult opt-in, separate collections across refresh/removal, legacy data migration, existing discovery filters, registration preview, mobile navigation, and blocked storage/image fallbacks. Screenshots and its report are written to ignored `.impeccable/review/prompt3/`.
+It checks all four identities over 80 route/viewport combinations (320, 390, 768, 1440px), immediate eligibility updates, guardian child switching, privacy previews and adult opt-in, separate collections across refresh/removal, legacy data migration, existing discovery filters, registration preview, mobile navigation, and blocked storage/image fallbacks. Screenshots and its report are written to ignored `.impeccable/review/prompt4/`.
 
 ## Deployment
 

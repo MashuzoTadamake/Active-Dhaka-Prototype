@@ -26,6 +26,8 @@ export interface Activity {
   guardianRequired: boolean;
   organizerId: string;
   publicationState: PublicationState;
+  organizerDetails?: string;
+  reviewNote?: string;
   capacity?: number;
   availableSeats?: number;
   registrationDeadline?: string;

@@ -1,7 +1,9 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
-import type { DemoIdentity, DemoRole, UserProfile } from "@/types";
+import type { Activity, DemoIdentity, DemoRole, UserProfile } from "@/types";
 import {
   discoveryProfile,
+  roleStorageKey,
+  profileStorageKey,
   readDemoRole,
   writeDemoRole,
   readDemoSelection,
@@ -10,14 +12,32 @@ import {
 } from "@/lib/demo-role";
 import {
   readActivityState,
+  activityStorageKey,
+  profileActivityStorageKey,
   writeActivityState,
   toggleActivityId,
   type ActivityState,
 } from "@/lib/activity-state";
-import { activities, demoChild, demoGuardian, demoProfiles } from "@/data/demo";
+import { demoChild, demoGuardian, demoProfiles } from "@/data/demo";
+import {
+  listingStorageKey,
+  mergeListings,
+  readListingChanges,
+  reviewListing,
+} from "@/lib/listings";
 import { isAgeEligible } from "@/lib/activities";
 
 const DemoContext = createContext<{
+  activities: Activity[];
+  collections: Record<string, ActivityState>;
+  submitListing: (activity: Activity) => void;
+  moderateListing: (
+    id: string,
+    decision: "published" | "rejected",
+    reason?: string,
+  ) => void;
+  resetDemo: () => void;
+  demoVersion: number;
   role: DemoRole;
   setRole: (role: DemoRole) => void;
   identity: DemoIdentity;
@@ -36,6 +56,22 @@ const DemoContext = createContext<{
 } | null>(null);
 
 export function DemoProvider({ children }: { children: ReactNode }) {
+  const [initialListings] = useState(() => {
+    try {
+      return { changes: readListingChanges(window.localStorage), warning: "" };
+    } catch {
+      return {
+        changes: [],
+        warning:
+          "Stored demo listings could not be loaded. Showing the examples.",
+      };
+    }
+  });
+  const [changes, setChanges] = useState(initialListings.changes);
+  const [listingWarning, setListingWarning] = useState(initialListings.warning);
+  const [demoVersion, setDemoVersion] = useState(0);
+  const activities = mergeListings(changes);
+  const knownIds = new Set(activities.map((activity) => activity.id));
   const [selection, setSelection] = useState<DemoSelection>(() => {
     try {
       return readDemoSelection(window.localStorage);
@@ -65,7 +101,11 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     let warning = "";
     for (const person of demoProfiles) {
       try {
-        const result = readActivityState(window.localStorage, person.id);
+        const result = readActivityState(
+          window.localStorage,
+          person.id,
+          knownIds,
+        );
         collections[person.id] = result.state;
         if (result.warning) warning = result.warning;
       } catch {
@@ -144,7 +184,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       );
       return;
     }
-    const ids = toggleActivityId(collection[key], id);
+    const ids = toggleActivityId(collection[key], id, knownIds);
     const next = { ...collection, [key]: ids };
     setCollections({ ...collections, [profile.id]: next });
     let persisted = false;
@@ -165,9 +205,75 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         : `${added ? "Interest marked for" : "Interest removed for"} ${profile.firstName}. No registration or guardian consent was recorded.`,
     );
   }
+  function storeListing(activity: Activity) {
+    const next = [
+      ...changes.filter((item) => item.id !== activity.id),
+      activity,
+    ];
+    setChanges(next);
+    try {
+      window.localStorage.setItem(listingStorageKey, JSON.stringify(next));
+      setListingWarning("");
+    } catch {
+      setListingWarning(
+        "Listing changes are available for this visit only. Browser storage could not be updated.",
+      );
+    }
+  }
+
+  function resetDemo() {
+    try {
+      const storage = window.localStorage;
+      for (const key of [
+        listingStorageKey,
+        roleStorageKey,
+        profileStorageKey,
+        activityStorageKey,
+        ...demoProfiles.map((person) => profileActivityStorageKey(person.id)),
+      ]) {
+        storage.removeItem(key);
+      }
+      setListingWarning("");
+    } catch {
+      setListingWarning(
+        "The demo was reset for this visit. Browser storage could not be cleared.",
+      );
+    }
+    setChanges([]);
+    setSelection({
+      identity: "adult",
+      activeChildId: demoChild.id,
+      shareAdultDetails: false,
+    });
+    updateRole("participant");
+    setCollections(
+      Object.fromEntries(
+        demoProfiles.map((person) => [
+          person.id,
+          readActivityState({ getItem: () => null }, person.id).state,
+        ]),
+      ),
+    );
+    setProfileStorageNotice("");
+    setCollectionStorageNotice("");
+    setActivityNotice("Demo data reset.");
+    setDemoVersion(demoVersion + 1);
+  }
+
   return (
     <DemoContext.Provider
       value={{
+        activities,
+        collections,
+        submitListing: storeListing,
+        moderateListing: (id, decision, reason) => {
+          const activity = activities.find((item) => item.id === id);
+          const reviewed =
+            activity && reviewListing(activity, decision, reason);
+          if (reviewed) storeListing(reviewed);
+        },
+        resetDemo,
+        demoVersion,
         role,
         setRole,
         identity: selection.identity,
@@ -178,7 +284,11 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         shareAdultDetails: selection.shareAdultDetails,
         setAdultSharing: (share) =>
           persistSelection({ ...selection, shareAdultDetails: share }),
-        storageNotice: [profileStorageNotice, collectionStorageNotice]
+        storageNotice: [
+          profileStorageNotice,
+          collectionStorageNotice,
+          listingWarning,
+        ]
           .filter(Boolean)
           .join(" "),
         savedIds: collection.savedIds,

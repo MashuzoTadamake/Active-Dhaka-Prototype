@@ -29,6 +29,7 @@ export const profileActivityStorageKey = (profileId: string) =>
 export function readActivityState(
   storage: Pick<Storage, "getItem">,
   profileId = demoUser.id,
+  knownIds = publicIds,
 ): {
   state: ActivityState;
   warning: string;
@@ -65,7 +66,7 @@ export function readActivityState(
     const clean = (ids: unknown[]) => [
       ...new Set(
         ids.filter(
-          (id): id is string => typeof id === "string" && publicIds.has(id),
+          (id): id is string => typeof id === "string" && knownIds.has(id),
         ),
       ),
     ];
@@ -100,7 +101,11 @@ export function writeActivityState(
     return false;
   }
 }
-export function toggleActivityId(ids: string[], id: string) {
-  if (!publicIds.has(id)) return ids;
+export function toggleActivityId(
+  ids: string[],
+  id: string,
+  knownIds = publicIds,
+) {
+  if (!knownIds.has(id)) return ids;
   return ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id];
 }

@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const origin = process.env.BASE_URL || "http://127.0.0.1:5173";
-const out = path.resolve(".impeccable/review/prompt3");
+const out = path.resolve(".impeccable/review/prompt4");
 fs.mkdirSync(out, { recursive: true });
 
 (async () => {
@@ -508,6 +508,162 @@ fs.mkdirSync(out, { recursive: true });
       .waitFor();
     report.interactions.push(
       "legacy migration to adult only, blocked storage stays usable, existing image fallback",
+    );
+    // Drive the same listing through every workspace and reload between decisions.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await visit("/organizer");
+    await page
+      .getByRole("button", { name: "Create activity", exact: true })
+      .click();
+    await capture("390-organizer-form");
+    const title = "Tejgaon art workshop";
+    for (const [name, value] of Object.entries({
+      title,
+      description: "A fictional art workshop for all ages.",
+      neighborhood: "Tejgaon",
+      venue: "Fictional studio",
+      startsAt: "2035-02-02T11:00",
+      endsAt: "2035-02-02T10:00",
+      registrationDeadline: "2035-02-01T10:00",
+      minAge: "8",
+      capacity: "12",
+      organizerDetails: "Fictional community art team",
+    }))
+      await page.locator(`[name="${name}"]`).fill(value);
+    await page.getByLabel("Category", { exact: true }).selectOption("arts");
+    await page.getByRole("button", { name: "Submit for review" }).click();
+    await page.getByText("End time must be after the start time.").waitFor();
+    await page.getByLabel("Ends at", { exact: true }).fill("2035-02-02T13:00");
+    await page.getByRole("button", { name: "Submit for review" }).click();
+    await page
+      .getByRole("status")
+      .filter({ hasText: "is pending review" })
+      .waitFor();
+    const search = "/explore?q=" + encodeURIComponent(title);
+    const listing = () =>
+      page
+        .locator(".workflow-panel")
+        .filter({
+          has: page.getByRole("heading", { name: title, exact: true }),
+        });
+    await visit(search);
+    await count(0);
+    await visit("/admin");
+    await listing().getByText("Review listing details").click();
+    await listing().getByRole("button", { name: "Reject listing" }).click();
+    assert.equal(
+      await listing()
+        .getByLabel("Rejection reason")
+        .evaluate((input) => input.validity.valueMissing),
+      true,
+    );
+    await listing()
+      .getByLabel("Rejection reason")
+      .fill("Add arrival instructions.");
+    await listing().getByRole("button", { name: "Reject listing" }).click();
+    await visit("/organizer");
+    await listing()
+      .getByText("Add arrival instructions.", { exact: false })
+      .waitFor();
+    await listing()
+      .getByRole("button", { name: "Edit " + title })
+      .click();
+    await page
+      .getByLabel("Description", { exact: true })
+      .fill("Fictional workshop. Meet at the front entrance.");
+    await page.getByRole("button", { name: "Resubmit for review" }).click();
+    await visit("/admin");
+    await listing().getByText("Review listing details").click();
+    await listing()
+      .getByRole("button", { name: "Approve and publish" })
+      .click();
+    await visit(search);
+    await count(1);
+    await page
+      .getByLabel("Dhaka area", { exact: true })
+      .selectOption("Tejgaon");
+    await page.locator(".activity-card h3 a").click();
+    await page.getByRole("heading", { name: title, exact: true }).waitFor();
+    const detail = new URL(page.url()).pathname;
+    for (const identity of ["child", "teen", "adult"]) {
+      await choose(identity);
+      await page
+        .getByRole("button", {
+          name: "Mark interested in " + title,
+          exact: true,
+        })
+        .click();
+      await page.reload();
+      await page
+        .getByRole("button", {
+          name: "Remove interest in " + title,
+          exact: true,
+        })
+        .waitFor();
+    }
+    await visit("/profile");
+    await page
+      .getByLabel(
+        "Include my fictional name, email, and phone in organizer previews",
+        { exact: true },
+      )
+      .uncheck();
+    await visit("/organizer");
+    await listing().getByText("Interested users preview (3)").click();
+    const records = listing().locator(".workflow-interest");
+    assert.deepEqual(await records.nth(0).locator("dt").allTextContents(), [
+      "Child first name",
+      "Child age",
+      "Guardian name",
+      "Guardian email",
+      "Guardian phone",
+    ]);
+    assert.deepEqual(await records.nth(1).locator("dt").allTextContents(), [
+      "First name",
+      "Age",
+    ]);
+    assert.equal(await records.nth(2).locator("dt").count(), 0);
+    await visit("/profile");
+    await page
+      .getByLabel(
+        "Include my fictional name, email, and phone in organizer previews",
+        { exact: true },
+      )
+      .check();
+    await visit("/organizer");
+    await listing().getByText("Interested users preview (3)").click();
+    assert.deepEqual(await records.nth(2).locator("dt").allTextContents(), [
+      "Name",
+      "Email",
+      "Phone",
+    ]);
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await capture("1440-organizer-interests");
+    await listing()
+      .getByRole("button", { name: "Edit " + title })
+      .click();
+    await page.getByRole("button", { name: "Resubmit for review" }).click();
+    await visit(detail);
+    await page.getByText("This activity isn’t available.").waitFor();
+    await visit("/admin");
+    await listing().getByText("Review listing details").click();
+    await capture("1440-admin-review");
+    await listing()
+      .getByRole("button", { name: "Approve and publish" })
+      .click();
+    await visit("/organizer");
+    await listing().getByText("Interested users preview (3)").waitFor();
+    await page.getByRole("button", { name: "Reset Demo Data" }).click();
+    await page.getByRole("button", { name: "Cancel reset" }).click();
+    await listing().waitFor();
+    await page.getByRole("button", { name: "Reset Demo Data" }).click();
+    await page.getByRole("button", { name: "Restore demo examples" }).click();
+    await page.reload();
+    assert.equal(await listing().count(), 0);
+    await visit(search);
+    await count(0);
+    report.interactions.push(
+      "organizer validation, admin rejection and resubmission, publication, age-limited interest previews, refresh, and reset",
     );
     assert.deepEqual(errors, []);
     report.errors = errors;

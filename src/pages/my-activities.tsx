@@ -5,11 +5,10 @@ import { ActivityCard } from "@/components/activity-card";
 import { DemoNote, PageHeading } from "@/components/page-parts";
 import { Button } from "@/components/ui/button";
 import { useDemo } from "@/components/demo-context";
-import { activities } from "@/data/demo";
 
 type CollectionView = "upcoming" | "all" | "interested";
 export function MyActivitiesPage() {
-  const { savedIds, interestedIds, profile, identity } = useDemo();
+  const { activities, savedIds, interestedIds, profile, identity } = useDemo();
   const [view, setView] = useState<CollectionView>("upcoming");
   const saved = activities
     .filter(

@@ -1,3 +1,9 @@
+import {
+  mergeListings,
+  parseListingForm,
+  readListingChanges,
+  reviewListing,
+} from "../src/lib/listings.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { existsSync } from "node:fs";
@@ -596,4 +602,65 @@ test("collections are isolated per profile and Prompt 2 data migrates only to th
   assert.ok(values.has(profileActivityStorageKey(demoChild.id)));
   assert.ok(readActivityState(storage, "__proto__").warning);
   assert.equal(writeActivityState(storage, childState, "unknown"), false);
+});
+
+test("organizer submissions move through review and only published listings enter discovery", () => {
+  const form = new FormData();
+  assert.match(parseListingForm(form).error!, /title/);
+  for (const [key, value] of Object.entries({
+    title: "Dhaka sample art class",
+    description: "A fictional session",
+    category: "arts",
+    neighborhood: "Tejgaon",
+    venue: "Sample studio",
+    startsAt: "2030-02-02T11:00",
+    endsAt: "2030-02-02T13:00",
+    registrationDeadline: "2030-02-03T09:00",
+    minAge: "8",
+    fee: "0",
+    capacity: "10",
+    organizerDetails: "Sample art group",
+  }))
+    form.set(key, value);
+  assert.match(parseListingForm(form).error!, /deadline/);
+  form.set("registrationDeadline", "2030-02-01T09:00");
+  form.set("maxAge", "7");
+  assert.match(parseListingForm(form).error!, /maximum/);
+  form.delete("maxAge");
+  const pending = parseListingForm(form).activity!;
+  assert.equal(pending.publicationState, "pending");
+  assert.equal(pending.startsAt, "2030-02-02T11:00:00+06:00");
+  assert.equal(
+    filterActivities(mergeListings([pending]), { q: pending.title }).length,
+    0,
+  );
+  assert.equal(reviewListing(pending, "rejected", "  "), null);
+  const rejected = reviewListing(pending, "rejected", " Clarify the venue. ")!;
+  assert.equal(rejected.reviewNote, "Clarify the venue.");
+  assert.equal(reviewListing(rejected, "published"), null);
+  assert.equal(
+    filterActivities(mergeListings([rejected]), { q: pending.title }).length,
+    0,
+  );
+  const revised = parseListingForm(form, rejected).activity!;
+  assert.equal(revised.id, pending.id);
+  assert.equal(revised.reviewNote, undefined);
+  const published = reviewListing(revised, "published")!;
+  const changes = readListingChanges({
+    getItem: () => JSON.stringify([published, null, { id: "bad" }]),
+  });
+  assert.deepEqual(
+    filterActivities(mergeListings(changes), { q: pending.title }).map(
+      (item) => item.id,
+    ),
+    [pending.id],
+  );
+  const ids = new Set(mergeListings(changes).map((item) => item.id));
+  const interestedIds = toggleActivityId([], pending.id, ids);
+  const collection = readActivityState(
+    { getItem: () => JSON.stringify({ savedIds: [], interestedIds }) },
+    demoUser.id,
+    ids,
+  );
+  assert.deepEqual(collection.state.interestedIds, [pending.id]);
 });

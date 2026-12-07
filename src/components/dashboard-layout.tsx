@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { useDemo } from "./demo-context";
+import { Button } from "./ui/button";
 import { NavLink, Outlet } from "react-router-dom";
 import {
   Bookmark,
@@ -9,6 +12,8 @@ import {
 } from "lucide-react";
 
 export function DashboardLayout() {
+  const { resetDemo, demoVersion } = useDemo();
+  const [confirmReset, setConfirmReset] = useState(false);
   return (
     <div className="site-container dashboard-shell">
       <aside className="dashboard-nav">
@@ -42,7 +47,44 @@ export function DashboardLayout() {
         </div>
       </aside>
       <div className="dashboard-main">
-        <Outlet />
+        <Outlet key={demoVersion} />
+        <div className="dashboard-reset">
+          {confirmReset ? (
+            <div>
+              <p>
+                Restore the original demo listings and profiles? This clears
+                custom listings, review decisions, saves, and interests in this
+                browser.
+              </p>
+              <div className="workflow-actions">
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    resetDemo();
+                    setConfirmReset(false);
+                  }}
+                >
+                  Restore demo examples
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setConfirmReset(false)}
+                >
+                  Cancel reset
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setConfirmReset(true)}
+            >
+              Reset Demo Data
+            </Button>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -18,9 +18,9 @@ import {
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useDiscoveryProfile } from "@/components/demo-context";
+import { useDemo } from "@/components/demo-context";
 import { ActivityCard } from "@/components/activity-card";
-import { categories, activities } from "@/data/demo";
+import { categories } from "@/data/demo";
 import {
   categoryLabels,
   filterActivities,
@@ -36,21 +36,18 @@ const categoryIcons = {
   outdoors: Leaf,
   community: Users,
 };
-const neighborhoods = [
-  "Aftabnagar",
-  "Dhanmondi",
-  "Uttara",
-  "Mirpur",
-  "Badda",
-  "Gulshan",
-  "Mohammadpur",
-];
-
 export function HomePage() {
   const [query, setQuery] = useState("");
   const [neighborhood, setNeighborhood] = useState("");
   const navigate = useNavigate();
-  const profile = useDiscoveryProfile();
+  const { profile, activities } = useDemo();
+  const neighborhoods = [
+    ...new Set(
+      activities
+        .filter((a) => a.publicationState === "published")
+        .map((a) => a.neighborhood),
+    ),
+  ].sort();
   const published = filterActivities(activities, { age: String(profile.age) });
   const freeActivities = filterActivities(published, { fee: "free" }).slice(
     0,

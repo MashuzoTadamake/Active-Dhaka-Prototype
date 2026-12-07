@@ -1558,7 +1558,7 @@ main:focus {
 }
 .workspace-stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   border-block: 1px solid var(--border);
   margin-top: 28px;
   padding-block: 22px;
@@ -3146,5 +3146,139 @@ td [class*="rounded-full"] {
   }
   .age-comparison-toggle {
     font-size: 11px;
+  }
+}
+
+.workflow-list {
+  display: grid;
+  gap: 12px;
+}
+.workflow-panel {
+  padding: 20px;
+  overflow-wrap: anywhere;
+}
+.workflow-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.workflow-row h3,
+.workflow-form h2 {
+  font-size: 16px;
+  font-weight: 700;
+}
+.workflow-panel p,
+.workflow-notice,
+.dashboard-reset p {
+  font-size: 13px;
+  color: var(--muted-foreground);
+  margin-block: 6px;
+}
+.workflow-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.workflow-status {
+  text-transform: capitalize;
+}
+.workflow-details {
+  margin-top: 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+.workflow-details summary {
+  cursor: pointer;
+  color: var(--primary);
+  font-weight: 600;
+  font-size: 13px;
+}
+.workflow-details[open] summary {
+  margin-bottom: 12px;
+}
+.workflow-form label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.workflow-form textarea,
+.workflow-form select {
+  width: 100%;
+  border: 1px solid var(--input);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--foreground);
+  padding: 9px 12px;
+  font: inherit;
+  font-weight: 400;
+}
+.workflow-fields,
+.workflow-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+  row-gap: 12px;
+  margin-block: 16px;
+}
+.workflow-wide {
+  grid-column: 1 / -1;
+}
+.workflow-form .workflow-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.workflow-check input {
+  accent-color: var(--primary);
+}
+.review-form,
+.workflow-interest {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  margin-top: 12px;
+}
+.review-form .workflow-actions {
+  margin-top: 12px;
+}
+.workflow-facts dt,
+.workflow-interest dt {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.workflow-facts dd,
+.workflow-interest dd {
+  margin: 0;
+  font-size: 13px;
+}
+.workflow-interest dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+.workflow-panel .workflow-reason {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--secondary);
+  color: var(--foreground);
+}
+.workflow-notice {
+  padding: 10px 0;
+}
+.dashboard-reset {
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+@media (max-width: 700px) {
+  .workflow-panel {
+    padding: 14px;
+  }
+  .workflow-fields {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

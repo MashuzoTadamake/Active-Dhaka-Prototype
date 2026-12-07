@@ -11,7 +11,7 @@ import {
   ShieldCheck,
   Users,
 } from "lucide-react";
-import { activities, organizers } from "@/data/demo";
+import { organizers } from "@/data/demo";
 import {
   ageRange,
   activityEligibility,
@@ -27,12 +27,12 @@ import { DemoNote, EmptyState } from "@/components/page-parts";
 import { ActivityActions } from "@/components/activity-actions";
 import { ActivityImage } from "@/components/activity-image";
 import { DiscoveryReasons } from "@/components/discovery-reasons";
-import { useDiscoveryProfile } from "@/components/demo-context";
+import { useDemo } from "@/components/demo-context";
 
 export function ActivityDetailsPage() {
   const { activityId } = useParams();
   const [previewOpen, setPreviewOpen] = useState(false);
-  const profile = useDiscoveryProfile();
+  const { profile, activities } = useDemo();
   useEffect(() => setPreviewOpen(false), [profile.id]);
   const activity = activities.find(
     (a) => a.id === activityId && a.publicationState === "published",
@@ -174,9 +174,9 @@ export function ActivityDetailsPage() {
                   </div>
                 </div>
                 <p>
-                  {organizer.description} Based in {organizer.neighborhood}.
-                  Verification is a display state and has not been checked in
-                  real life.
+                  {activity.organizerDetails ?? organizer.description} Based in{" "}
+                  {organizer.neighborhood}. Verification is a display state and
+                  has not been checked in real life.
                 </p>
               </>
             ) : (

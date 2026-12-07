@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DemoNote, PageHeading } from "@/components/page-parts";
 import { ActivityCard } from "@/components/activity-card";
-import { activities, demoGuardian, demoProfiles } from "@/data/demo";
+import { demoGuardian, demoProfiles } from "@/data/demo";
 import { categoryLabels } from "@/lib/activities";
 import { identityLabels, organizerInformation } from "@/lib/demo-role";
 import { useDemo } from "@/components/demo-context";
@@ -20,6 +20,7 @@ import type { DemoIdentity } from "@/types";
 
 export function ProfilePage() {
   const {
+    activities,
     identity,
     setIdentity,
     profile,

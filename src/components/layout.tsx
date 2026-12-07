@@ -180,7 +180,8 @@ export function Layout() {
       <div className="demo-bar">
         <div className="site-container demo-bar-inner">
           <p>
-            <span className="demo-dot" />A city of possibilities.{" "}
+            <span className="demo-dot" />
+            Demo Mode{" "}
             <span className="demo-bar-note">
               An academic prototype with fictional listings.
             </span>
