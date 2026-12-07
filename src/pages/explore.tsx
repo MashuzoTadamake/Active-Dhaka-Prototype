@@ -1,19 +1,63 @@
-import { Search, SlidersHorizontal, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { ActivityCard } from "@/components/activity-card";
 import { PageHeading } from "@/components/page-parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useDiscoveryProfile } from "@/components/demo-context";
 import { activities, categories } from "@/data/demo";
-import { filterActivities } from "@/lib/activities";
+import {
+  categoryLabels,
+  filterActivities,
+  filterError,
+  lowCostLimit,
+  type DiscoveryFilters,
+  type DiscoveryPreferences,
+} from "@/lib/activities";
+import type { CategoryId } from "@/types";
+
+const filterKeys = [
+  "q",
+  "category",
+  "neighborhood",
+  "age",
+  "fee",
+  "maxFee",
+  "from",
+  "to",
+  "sort",
+] as const;
+const neighborhoods = [
+  ...new Set(activities.map((a) => a.neighborhood)),
+].sort();
 
 export function ExplorePage() {
   const [params, setParams] = useSearchParams();
-  const query = params.get("q") ?? "";
-  const category = params.get("category") ?? "";
-  const neighborhood = params.get("neighborhood") ?? "";
-  const results = filterActivities(activities, query, category, neighborhood);
-  function update(key: string, value: string) {
+  const profile = useDiscoveryProfile();
+  const filters: DiscoveryFilters = Object.fromEntries(
+    filterKeys.map((key) => [key, params.get(key) ?? ""]),
+  );
+  const results = filterActivities(activities, filters);
+  const error = filterError(filters);
+  const hasFilters = filterKeys.some((key) => filters[key]);
+  const budget = filters.maxFee
+    ? Number(filters.maxFee)
+    : filters.fee === "free"
+      ? 0
+      : filters.fee === "low-cost"
+        ? lowCostLimit
+        : undefined;
+  const preferences: DiscoveryPreferences = {
+    age: filters.age ? Number(filters.age) : profile.age,
+    interests:
+      filters.category && Object.hasOwn(categoryLabels, filters.category)
+        ? [filters.category as CategoryId]
+        : profile.interests,
+    selectedInterest: Boolean(filters.category),
+    neighborhood: filters.neighborhood || profile.neighborhood,
+    budget,
+  };
+  function update(key: keyof DiscoveryFilters, value: string) {
     setParams(
       (previous) => {
         const next = new URLSearchParams(previous);
@@ -24,14 +68,13 @@ export function ExplorePage() {
       { replace: true },
     );
   }
-  const hasFilters = Boolean(query || category || neighborhood);
   return (
     <div className="site-container page-content">
       <PageHeading
         title="Find your kind of active."
-        description="A new skill, a favourite sport, or a little time for your community. Start exploring."
+        description="A new skill, a favourite sport, or a little time for your community. Make room for what fits you."
       />
-      <div className="explore-toolbar">
+      <div className="discovery-controls">
         <div className="explore-search">
           <Search size={18} />
           <label htmlFor="explore-search" className="sr-only">
@@ -39,35 +82,110 @@ export function ExplorePage() {
           </label>
           <Input
             id="explore-search"
-            value={query}
+            value={filters.q}
             onChange={(e) => update("q", e.target.value)}
             placeholder="Search activities, interests, or places"
           />
         </div>
-        <div className="filter-field">
-          <label htmlFor="neighborhood">
-            <SlidersHorizontal size={15} />
-            Neighborhood
-          </label>
-          <select
-            id="neighborhood"
-            value={neighborhood}
-            onChange={(e) => update("neighborhood", e.target.value)}
-          >
-            <option value="">All Dhaka</option>
-            {[...new Set(activities.map((a) => a.neighborhood))]
-              .sort()
-              .map((n) => (
+        <fieldset className="discovery-filters">
+          <legend className="sr-only">Activity filters</legend>
+          <div className="discovery-field">
+            <label htmlFor="neighborhood">Dhaka area</label>
+            <select
+              id="neighborhood"
+              value={filters.neighborhood}
+              onChange={(e) => update("neighborhood", e.target.value)}
+            >
+              <option value="">All Dhaka</option>
+              {filters.neighborhood &&
+                !neighborhoods.includes(filters.neighborhood) && (
+                  <option value={filters.neighborhood}>Unknown area</option>
+                )}
+              {neighborhoods.map((n) => (
                 <option key={n}>{n}</option>
               ))}
-          </select>
-        </div>
+            </select>
+          </div>
+          <div className="discovery-field">
+            <label htmlFor="discovery-age">Participant age</label>
+            <Input
+              id="discovery-age"
+              type="number"
+              min="0"
+              max="120"
+              step="1"
+              inputMode="numeric"
+              placeholder={`Any age · sample profile ${profile.age}`}
+              value={filters.age}
+              onChange={(e) => update("age", e.target.value)}
+              aria-describedby="discovery-help"
+            />
+          </div>
+          <div className="discovery-field">
+            <label htmlFor="discovery-fee">Activity price</label>
+            <select
+              id="discovery-fee"
+              value={filters.fee}
+              onChange={(e) => update("fee", e.target.value)}
+            >
+              <option value="">Any price</option>
+              <option value="free">Free</option>
+              <option value="paid">Paid</option>
+              <option value="low-cost">Low-cost · ৳1–৳300</option>
+              {filters.fee &&
+                !["free", "paid", "low-cost"].includes(filters.fee) && (
+                  <option value={filters.fee}>Unknown price option</option>
+                )}
+            </select>
+          </div>
+          <div className="discovery-field">
+            <label htmlFor="discovery-budget">Maximum budget (৳)</label>
+            <Input
+              id="discovery-budget"
+              type="number"
+              min="0"
+              max="9999999.99"
+              step="0.01"
+              inputMode="decimal"
+              placeholder="No limit"
+              value={filters.maxFee}
+              onChange={(e) => update("maxFee", e.target.value)}
+            />
+          </div>
+          <div className="discovery-field">
+            <label htmlFor="discovery-from">Activity date from</label>
+            <Input
+              id="discovery-from"
+              type="date"
+              value={filters.from}
+              onChange={(e) => update("from", e.target.value)}
+            />
+          </div>
+          <div className="discovery-field">
+            <label htmlFor="discovery-to">Activity date to</label>
+            <Input
+              id="discovery-to"
+              type="date"
+              value={filters.to}
+              onChange={(e) => update("to", e.target.value)}
+            />
+          </div>
+        </fieldset>
+        <p id="discovery-help" className="discovery-help">
+          Age filters use the listed age range. Guardian requirements still
+          apply. Dates use Dhaka time.
+        </p>
+        {error && (
+          <p className="filter-error" role="alert">
+            {error}
+          </p>
+        )}
       </div>
       <div className="category-filters" aria-label="Filter by category">
         <Button
-          variant={category === "" ? "default" : "outline"}
+          variant={!filters.category ? "default" : "outline"}
           size="sm"
-          aria-pressed={category === ""}
+          aria-pressed={!filters.category}
           onClick={() => update("category", "")}
         >
           All activities
@@ -75,33 +193,67 @@ export function ExplorePage() {
         {categories.map((c) => (
           <Button
             key={c.id}
-            variant={category === c.id ? "default" : "outline"}
+            variant={filters.category === c.id ? "default" : "outline"}
             size="sm"
-            aria-pressed={category === c.id}
+            aria-pressed={filters.category === c.id}
             onClick={() => update("category", c.id)}
           >
             {c.name}
           </Button>
         ))}
       </div>
-      <div className="results-heading">
+      <div className="discovery-explanation">
+        <strong>Why an activity might fit</strong>
+        <p>
+          Simple rules use your filters and the fictional profile of{" "}
+          {profile.displayName} (age {profile.age}, {profile.neighborhood}).
+          Labels explain matching age, interests, budget, or area. They are not
+          an AI score or a guardian approval.
+        </p>
+      </div>
+      <div className="results-heading discovery-results">
         <p role="status">
           <strong>{results.length}</strong> sample{" "}
           {results.length === 1 ? "activity" : "activities"}
-          {neighborhood ? ` in ${neighborhood}` : " across Dhaka"}
+          {filters.neighborhood
+            ? ` in ${filters.neighborhood}`
+            : " across Dhaka"}
         </p>
-        {hasFilters && (
-          <Button size="sm" variant="ghost" onClick={() => setParams({})}>
-            <X />
-            Clear filters
-          </Button>
-        )}
-        <span>Fictional listings · Jan–Feb 2027</span>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={!hasFilters}
+          onClick={() => setParams({})}
+        >
+          <X />
+          Clear filters
+        </Button>
+        <div className="sort-control">
+          <label htmlFor="discovery-sort">Sort by</label>
+          <select
+            id="discovery-sort"
+            value={filters.sort || "date"}
+            onChange={(e) => update("sort", e.target.value)}
+          >
+            <option value="date">Date · soonest first</option>
+            <option value="date-desc">Date · latest first</option>
+            <option value="price">Price · low to high</option>
+            <option value="price-desc">Price · high to low</option>
+            {filters.sort &&
+              !["date", "date-desc", "price", "price-desc"].includes(
+                filters.sort,
+              ) && <option value={filters.sort}>Unknown sort option</option>}
+          </select>
+        </div>
       </div>
-      {results.length > 0 ? (
+      {results.length ? (
         <div className="activity-grid">
           {results.map((activity) => (
-            <ActivityCard activity={activity} key={activity.id} />
+            <ActivityCard
+              activity={activity}
+              preferences={preferences}
+              key={activity.id}
+            />
           ))}
         </div>
       ) : (
@@ -109,8 +261,8 @@ export function ExplorePage() {
           <Search size={30} />
           <h2>No activities found just yet.</h2>
           <p>
-            Try another interest or neighborhood, or clear your filters to see
-            every published sample.
+            {error ||
+              "Try a wider date range, a different age or area, or clear your filters to explore all published samples."}
           </p>
           <Button variant="outline" onClick={() => setParams({})}>
             Clear all filters
@@ -118,9 +270,9 @@ export function ExplorePage() {
         </div>
       )}
       <p className="page-end-note">
-        Age and guardian requirements appear on each activity’s detail page.
-        Personal recommendations and eligibility checks are planned for a later
-        prompt.
+        All events, prices, availability, and verification labels are fictional.
+        Sample dates: January–February 2027. Saving or marking interest never
+        reserves a place.
       </p>
     </div>
   );

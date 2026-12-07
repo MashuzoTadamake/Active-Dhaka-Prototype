@@ -87,7 +87,7 @@ const navigation = [
 export function Layout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
-  const { role, storageNotice } = useDemo();
+  const { role, storageNotice, activityNotice } = useDemo();
   const mainRef = useRef<HTMLElement>(null);
   const previousPath = useRef(location.pathname);
   useEffect(() => {
@@ -180,6 +180,9 @@ export function Layout() {
           {storageNotice}
         </div>
       )}
+      <div className="sr-only" role="status" aria-live="polite">
+        {activityNotice}
+      </div>
       <main id="main-content" ref={mainRef} tabIndex={-1}>
         <Outlet />
       </main>

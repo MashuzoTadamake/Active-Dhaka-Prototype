@@ -89,6 +89,8 @@ export const organizers: Organizer[] = [
 export const activities: Activity[] = [
   {
     id: "weekend-basketball",
+    registrationDeadline: "2027-01-06T18:00:00+06:00",
+    availableSeats: 6,
     title: "Weekend basketball club",
     categoryId: "sports",
     description:
@@ -111,6 +113,8 @@ export const activities: Activity[] = [
   },
   {
     id: "creative-studio",
+    registrationDeadline: "2027-01-08T18:00:00+06:00",
+    availableSeats: 4,
     title: "Make your mark: creative studio",
     categoryId: "arts",
     description:
@@ -133,6 +137,7 @@ export const activities: Activity[] = [
   },
   {
     id: "green-morning",
+    availableSeats: 12,
     title: "A greener morning, together",
     categoryId: "volunteering",
     description:
@@ -155,6 +160,8 @@ export const activities: Activity[] = [
   },
   {
     id: "junior-robotics",
+    registrationDeadline: "2027-01-14T18:00:00+06:00",
+    availableSeats: 0,
     title: "Junior robotics discovery",
     categoryId: "learning",
     description:
@@ -177,6 +184,8 @@ export const activities: Activity[] = [
   },
   {
     id: "mirpur-badminton",
+    registrationDeadline: "2027-01-15T20:00:00+06:00",
+    availableSeats: 5,
     title: "Badminton for beginners",
     categoryId: "sports",
     description:
@@ -199,6 +208,8 @@ export const activities: Activity[] = [
   },
   {
     id: "badda-reading",
+    registrationDeadline: "2027-01-22T18:00:00+06:00",
+    availableSeats: 8,
     title: "Stories on a Saturday",
     categoryId: "community",
     description:
@@ -221,6 +232,8 @@ export const activities: Activity[] = [
   },
   {
     id: "mohammadpur-language",
+    registrationDeadline: "2027-01-21T18:00:00+06:00",
+    availableSeats: 10,
     title: "English conversation circle",
     categoryId: "learning",
     description:
@@ -243,6 +256,7 @@ export const activities: Activity[] = [
   },
   {
     id: "aftabnagar-nature",
+    registrationDeadline: "2027-01-23T18:00:00+06:00",
     title: "Slow Sunday nature walk",
     categoryId: "outdoors",
     description:
@@ -265,6 +279,8 @@ export const activities: Activity[] = [
   },
   {
     id: "dhanmondi-photo",
+    registrationDeadline: "2027-01-28T18:00:00+06:00",
+    availableSeats: 3,
     title: "See your city: photo walk",
     categoryId: "arts",
     description:
@@ -287,6 +303,8 @@ export const activities: Activity[] = [
   },
   {
     id: "uttara-web",
+    registrationDeadline: "2027-01-29T18:00:00+06:00",
+    availableSeats: 7,
     title: "Your first webpage",
     categoryId: "learning",
     description:
@@ -309,6 +327,8 @@ export const activities: Activity[] = [
   },
   {
     id: "mirpur-book-drive",
+    registrationDeadline: "2027-02-04T18:00:00+06:00",
+    availableSeats: 16,
     title: "Sort a book, share a story",
     categoryId: "volunteering",
     description:
@@ -331,6 +351,8 @@ export const activities: Activity[] = [
   },
   {
     id: "gulshan-gardening",
+    registrationDeadline: "2027-02-05T18:00:00+06:00",
+    availableSeats: 6,
     title: "Small-space gardening",
     categoryId: "outdoors",
     description:

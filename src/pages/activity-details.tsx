@@ -1,9 +1,12 @@
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowRight,
+  CalendarClock,
   CalendarDays,
   Clock3,
+  ExternalLink,
   MapPin,
   ShieldCheck,
   Users,
@@ -14,14 +17,21 @@ import {
   categoryLabels,
   formatDate,
   formatFee,
+  registrationStatus,
 } from "@/lib/activities";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DemoNote, EmptyState } from "@/components/page-parts";
+import { ActivityActions } from "@/components/activity-actions";
+import { ActivityImage } from "@/components/activity-image";
+import { DiscoveryReasons } from "@/components/discovery-reasons";
+import { useDiscoveryProfile } from "@/components/demo-context";
 
 export function ActivityDetailsPage() {
   const { activityId } = useParams();
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const profile = useDiscoveryProfile();
   const activity = activities.find(
     (a) => a.id === activityId && a.publicationState === "published",
   );
@@ -34,7 +44,8 @@ export function ActivityDetailsPage() {
         />
       </div>
     );
-  const organizer = organizers.find((o) => o.id === activity.organizerId)!;
+  const organizer = organizers.find((o) => o.id === activity.organizerId);
+  const status = registrationStatus(activity);
   return (
     <div className="site-container page-content">
       <Link className="back-link" to="/explore">
@@ -46,24 +57,28 @@ export function ActivityDetailsPage() {
         <h1>{activity.title}</h1>
         <p>
           <MapPin size={16} />
-          {activity.neighborhood}, Dhaka <span>·</span> Fictional listing
+          {activity.neighborhood || "Area not provided"}, Dhaka <span>·</span>{" "}
+          Fictional listing
         </p>
       </div>
       <div className="detail-grid">
         <div>
-          <img
+          <ActivityImage
+            key={activity.id}
             className="detail-image"
             src={activity.image}
             alt={activity.imageAlt}
-            width="1200"
-            height="800"
+            lazy={false}
           />
           <p className="image-note">
             Illustrative stock photography. This is not a real event or venue.
           </p>
           <section className="detail-section">
             <h2>A little about this activity</h2>
-            <p>{activity.description}</p>
+            <p>
+              {activity.description ||
+                "The organizer has not provided a description yet."}
+            </p>
           </section>
           <section className="detail-section">
             <h2>Who can take part?</h2>
@@ -79,34 +94,99 @@ export function ActivityDetailsPage() {
               </Badge>
             </div>
             <p>
-              These are fictional organizer requirements. Personal age matching
-              and guardian consent are planned for a later prototype phase.
+              Age suitability uses the listed age range only. It does not
+              confirm guardian consent, supervision, or a place at this
+              fictional event.
             </p>
+          </section>
+          <section className="detail-section detail-match">
+            <h2>Why this could fit</h2>
+            <p>
+              Compared with the fictional profile of {profile.displayName}, age{" "}
+              {profile.age}, in {profile.neighborhood}. These are simple rules,
+              not an AI score.
+            </p>
+            <DiscoveryReasons
+              activity={activity}
+              preferences={{
+                age: profile.age,
+                interests: profile.interests,
+                neighborhood: profile.neighborhood,
+              }}
+            />
+            {(profile.age < activity.minAge ||
+              (activity.maxAge !== null && profile.age > activity.maxAge)) && (
+              <p className="eligibility-mismatch">
+                The sample profile’s age is outside this activity’s range. You
+                can still save it as a demo example.
+              </p>
+            )}
+          </section>
+          <section className="detail-section">
+            <h2>Where you’ll meet</h2>
+            <p>
+              {activity.venue ||
+                "Venue details have not been provided. Check with the organizer before making any real plan."}
+              <br />
+              {activity.neighborhood}, Dhaka
+            </p>
+            {activity.neighborhood ? (
+              <>
+                <a
+                  className="text-link map-link"
+                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${activity.neighborhood}, Dhaka, Bangladesh`)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  View the area on Google Maps <ExternalLink size={14} />
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </a>
+                <p className="map-note">
+                  The map shows the real neighborhood only. The demo venue is
+                  fictional. If the map is unavailable, use the area and venue
+                  text above.
+                </p>
+              </>
+            ) : (
+              <p>No map is available because the area has not been provided.</p>
+            )}
           </section>
           <section className="detail-section">
             <h2>Meet the organizer</h2>
-            <div className="organizer-detail">
-              <span className="organizer-avatar">
-                {organizer.name
-                  .split(" ")
-                  .map((w) => w[0])
-                  .slice(0, 2)
-                  .join("")}
-              </span>
-              <div>
-                <h3>{organizer.name}</h3>
+            {organizer ? (
+              <>
+                <div className="organizer-detail">
+                  <span className="organizer-avatar">
+                    {organizer.name
+                      .split(" ")
+                      .map((w) => w[0])
+                      .slice(0, 2)
+                      .join("")}
+                  </span>
+                  <div>
+                    <h3>{organizer.name}</h3>
+                    <p>
+                      <ShieldCheck size={14} />
+                      {organizer.verificationStatus === "verified"
+                        ? "Sample verified status"
+                        : organizer.verificationStatus === "pending"
+                          ? "Sample verification pending"
+                          : "Not verified · sample"}
+                    </p>
+                  </div>
+                </div>
                 <p>
-                  <ShieldCheck size={14} />
-                  {organizer.verificationStatus === "verified"
-                    ? "Sample verified status"
-                    : "Sample verification pending"}
+                  {organizer.description} Based in {organizer.neighborhood}.
+                  Verification is a display state and has not been checked in
+                  real life.
                 </p>
-              </div>
-            </div>
-            <p>
-              {organizer.description} Verification is a display state for the
-              demo and has not been checked in real life.
-            </p>
+              </>
+            ) : (
+              <p>
+                Organizer information has not been provided for this sample
+                listing.
+              </p>
+            )}
           </section>
         </div>
         <aside>
@@ -143,18 +223,41 @@ export function ActivityDetailsPage() {
                 </dd>
               </div>
               <div>
+                <CalendarClock size={18} />
+                <dt>Registration deadline · Dhaka</dt>
+                <dd>
+                  {activity.registrationDeadline
+                    ? formatDate(activity.registrationDeadline, {
+                        year: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })
+                    : "Not provided by the sample organizer"}
+                </dd>
+              </div>
+              <div>
                 <MapPin size={18} />
                 <dt>Meeting place</dt>
                 <dd>
-                  {activity.venue}
+                  {activity.venue || "Venue to be confirmed"}
                   <br />
                   {activity.neighborhood}
                 </dd>
               </div>
               <div>
                 <Users size={18} />
-                <dt>Group size</dt>
-                <dd>Up to {activity.capacity} people · sample capacity</dd>
+                <dt>Sample availability</dt>
+                <dd>
+                  {activity.availableSeats === undefined
+                    ? "Available seats not provided"
+                    : `${activity.availableSeats} ${activity.availableSeats === 1 ? "seat" : "seats"} available`}
+                  {activity.capacity !== undefined && (
+                    <>
+                      <br />
+                      Group capacity: {activity.capacity}
+                    </>
+                  )}
+                </dd>
               </div>
             </dl>
             <div className="detail-price">
@@ -162,18 +265,46 @@ export function ActivityDetailsPage() {
               <span>
                 {activity.fee === 0
                   ? "No fee in this sample"
-                  : "per person · sample fee"}
+                  : "per person · fictional fee"}
               </span>
             </div>
-            <Button className="w-full" disabled>
-              Registration coming later
+            <ActivityActions activity={activity} />
+            {status && <p className="registration-status">{status}</p>}
+            <Button
+              className="w-full"
+              disabled={Boolean(status)}
+              aria-expanded={previewOpen}
+              aria-controls="registration-preview"
+              onClick={() => setPreviewOpen(!previewOpen)}
+            >
+              {previewOpen
+                ? "Close registration preview"
+                : "Preview demo registration"}
             </Button>
+            {previewOpen && (
+              <div
+                id="registration-preview"
+                className="registration-preview"
+                role="status"
+              >
+                <h3>This is a preview, not a booking.</h3>
+                <p>
+                  A real registration would be handled by the organizer. No
+                  details were sent, no seat was reserved, and no payment was
+                  made.
+                </p>
+                <p>
+                  You can use Interested above to keep this activity in your
+                  browser’s demo collection.
+                </p>
+              </div>
+            )}
             <p className="sidebar-note">
-              No booking or payment is available in this prototype.
+              No real registration or payment is available.
             </p>
             <Button variant="ghost" className="w-full" asChild>
               <Link to="/my-activities">
-                Preview My activities <ArrowRight />
+                View My activities <ArrowRight />
               </Link>
             </Button>
           </Card>

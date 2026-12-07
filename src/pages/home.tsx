@@ -20,7 +20,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { ActivityCard } from "@/components/activity-card";
 import { categories, activities } from "@/data/demo";
-import { categoryLabels } from "@/lib/activities";
+import {
+  categoryLabels,
+  filterActivities,
+  lowCostLimit,
+} from "@/lib/activities";
 import type { CategoryId } from "@/types";
 
 const categoryIcons = {
@@ -45,6 +49,14 @@ export function HomePage() {
   const [query, setQuery] = useState("");
   const [neighborhood, setNeighborhood] = useState("");
   const navigate = useNavigate();
+  const published = filterActivities(activities);
+  const freeActivities = filterActivities(activities, { fee: "free" }).slice(
+    0,
+    3,
+  );
+  const lowCostActivities = filterActivities(activities, {
+    fee: "low-cost",
+  }).slice(0, 3);
   function search(event: FormEvent) {
     event.preventDefault();
     const params = new URLSearchParams();
@@ -174,19 +186,10 @@ export function HomePage() {
                 </span>
                 <strong>{category.name}</strong>
                 <span>
-                  {
-                    activities.filter(
-                      (a) =>
-                        a.categoryId === category.id &&
-                        a.publicationState === "published",
-                    ).length
-                  }{" "}
+                  {published.filter((a) => a.categoryId === category.id).length}{" "}
                   sample{" "}
-                  {activities.filter(
-                    (a) =>
-                      a.categoryId === category.id &&
-                      a.publicationState === "published",
-                  ).length === 1
+                  {published.filter((a) => a.categoryId === category.id)
+                    .length === 1
                     ? "activity"
                     : "activities"}{" "}
                   <ArrowUpRight size={13} />
@@ -211,7 +214,7 @@ export function HomePage() {
             </Link>
           </div>
           <div className="activity-grid">
-            {activities.slice(0, 3).map((activity) => (
+            {published.slice(0, 3).map((activity) => (
               <ActivityCard activity={activity} key={activity.id} />
             ))}
           </div>
@@ -221,6 +224,82 @@ export function HomePage() {
             has been verified in real life.
           </p>
         </div>
+      </section>
+      <section className="site-container budget-section">
+        <div className="section-heading">
+          <div>
+            <h2>Good plans. No price tag.</h2>
+            <p>
+              Give your time, follow a curiosity, or simply get outside. These
+              samples are free.
+            </p>
+          </div>
+          <Link className="text-link" to="/explore?fee=free">
+            Explore free activities <ArrowUpRight size={17} />
+          </Link>
+        </div>
+        <div className="activity-grid">
+          {freeActivities.map((activity) => (
+            <ActivityCard key={activity.id} activity={activity} />
+          ))}
+        </div>
+      </section>
+      <section className="low-cost-section">
+        <div className="site-container">
+          <div className="section-heading">
+            <div>
+              <h2>A small spend. A new experience.</h2>
+              <p>
+                Paid sample activities from ৳1 to ৳{lowCostLimit}. A little room
+                for something different.
+              </p>
+            </div>
+            <Link className="text-link" to="/explore?fee=low-cost">
+              Explore low-cost activities <ArrowUpRight size={17} />
+            </Link>
+          </div>
+          <div className="activity-grid">
+            {lowCostActivities.map((activity) => (
+              <ActivityCard key={activity.id} activity={activity} />
+            ))}
+          </div>
+        </div>
+      </section>
+      <section className="site-container how-it-works">
+        <div className="section-heading">
+          <div>
+            <h2>From “maybe” to your next plan.</h2>
+            <p>
+              How Active Dhaka works — a few simple steps, at your own pace.
+            </p>
+          </div>
+          <Link className="text-link" to="/explore">
+            Explore activities <ArrowUpRight size={17} />
+          </Link>
+        </div>
+        <ol>
+          <li>
+            <strong>Find what fits</strong>
+            <p>
+              Search by interest, area, age, date, and budget. See the simple
+              reasons an activity might suit you.
+            </p>
+          </li>
+          <li>
+            <strong>Check the details</strong>
+            <p>
+              Read the age range, guardian requirements, organizer information,
+              deadline, and fictional fee.
+            </p>
+          </li>
+          <li>
+            <strong>Keep a good idea</strong>
+            <p>
+              Save an activity or mark interest. Return to My activities in this
+              browser. Demo registration never books a real place.
+            </p>
+          </li>
+        </ol>
       </section>
       <section className="site-container thoughtful-section">
         <div className="thoughtful-intro">
@@ -270,8 +349,8 @@ export function HomePage() {
             <div>
               <h3>Your interests. Your pace.</h3>
               <p>
-                A foundation for personal discovery, with no real sign-up
-                required.
+                Save your favourites and explore simple matches, with no real
+                sign-up required.
               </p>
             </div>
           </div>

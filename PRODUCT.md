@@ -15,7 +15,7 @@ People discovering activities in Dhaka, guardians, organizers, and administrator
 A clickable academic prototype for discovering suitable activities, educational opportunities, sports, volunteering, workshops, and community events in Dhaka.
 
 ## Capabilities and Constraints
-Foundation only: shared layouts, seven route types, meaningful placeholders, typed fictional data, and a persistent demo role switcher. No backend, authentication service, database, payment, or complete workflows. localStorage is browser demo persistence, never authentication or privacy protection. Publication status and organizer verification are fictional display states.
+Seven route types with shared layouts and fictional data. Discovery includes compound URL filters, date/price sorting, detail pages with optional deadlines and availability, persistent Save/Interested collections, and rule-based age/interest/budget/area explanations. Home includes featured, free, and low-cost samples (paid ৳1–৳300). Registration is an explicit inline demo preview only. Organizer/admin workflows and editable profiles/guardian consent remain deferred. No backend, authentication service, database, or payment. localStorage stores the demo role and one shared saved/interested collection across role previews in the same browser. It is demo persistence, never authentication or privacy protection. Matching uses filters and clearly fictional profiles, without machine learning or an AI score. Publication status and organizer verification are fictional display states.
 
 ## Brand Commitments
 Active Dhaka. Modern professional SaaS presentation. Deep teal, off-white, warm amber. Simple English, generous spacing, consistent components, subtle motion, responsive desktop and mobile navigation.

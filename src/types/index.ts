@@ -15,7 +15,7 @@ export interface Activity {
   categoryId: CategoryId;
   description: string;
   neighborhood: string;
-  venue: string;
+  venue?: string;
   startsAt: string;
   endsAt: string;
   fee: number;
@@ -25,7 +25,9 @@ export interface Activity {
   guardianRequired: boolean;
   organizerId: string;
   publicationState: PublicationState;
-  capacity: number;
+  capacity?: number;
+  availableSeats?: number;
+  registrationDeadline?: string;
   image: string;
   imageAlt: string;
   isDemo: true;

@@ -8,6 +8,12 @@ import {
 } from "lucide-react";
 import { Badge } from "./ui/badge";
 import { Card } from "./ui/card";
+import { ActivityActions } from "./activity-actions";
+import { ActivityDeadline } from "./activity-deadline";
+import { ActivityImage } from "./activity-image";
+import { DiscoveryReasons } from "./discovery-reasons";
+import { useDiscoveryProfile } from "./demo-context";
+import type { DiscoveryPreferences } from "@/lib/activities";
 import { organizers } from "@/data/demo";
 import {
   ageRange,
@@ -17,8 +23,15 @@ import {
 } from "@/lib/activities";
 import type { Activity } from "@/types";
 
-export function ActivityCard({ activity }: { activity: Activity }) {
-  const organizer = organizers.find((o) => o.id === activity.organizerId)!;
+export function ActivityCard({
+  activity,
+  preferences,
+}: {
+  activity: Activity;
+  preferences?: DiscoveryPreferences;
+}) {
+  const profile = useDiscoveryProfile();
+  const organizer = organizers.find((o) => o.id === activity.organizerId);
   return (
     <Card className="activity-card group">
       <Link
@@ -27,13 +40,7 @@ export function ActivityCard({ activity }: { activity: Activity }) {
         tabIndex={-1}
         aria-hidden="true"
       >
-        <img
-          src={activity.image}
-          alt=""
-          loading="lazy"
-          width="600"
-          height="400"
-        />
+        <ActivityImage src={activity.image} alt="" />
         <Badge className={`category-badge category-${activity.categoryId}`}>
           {categoryLabels[activity.categoryId]}
         </Badge>
@@ -66,19 +73,33 @@ export function ActivityCard({ activity }: { activity: Activity }) {
             Ages {ageRange(activity)}
           </span>
         </div>
+        <ActivityDeadline activity={activity} />
+        <DiscoveryReasons
+          activity={activity}
+          preferences={
+            preferences ?? {
+              age: profile.age,
+              interests: profile.interests,
+              neighborhood: profile.neighborhood,
+            }
+          }
+        />
         <div className="card-bottom">
           <span
             className="organizer-name"
-            title={`${organizer.name} — fictional organizer`}
+            title={`${organizer?.name ?? "Organizer not provided"} — demo listing`}
           >
-            <ShieldCheck size={15} />
-            {organizer.name}
+            {organizer?.verificationStatus === "verified" && (
+              <ShieldCheck size={15} />
+            )}
+            {organizer?.name ?? "Organizer not provided"}
           </span>
           <span className={activity.fee === 0 ? "fee-free" : "fee"}>
             {formatFee(activity.fee)}
             {activity.fee > 0 && <small> / person</small>}
           </span>
         </div>
+        <ActivityActions activity={activity} />
       </div>
     </Card>
   );

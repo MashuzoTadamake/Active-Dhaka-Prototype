@@ -97,16 +97,16 @@ export function ProfilePage() {
         <div>
           <h3>Privacy starts with clear expectations.</h3>
           <p>
-            Only your demo role preference is stored in this browser.
-            localStorage is not authentication or privacy protection. All routes
-            and sample profiles are publicly accessible.
+            Your demo role, saved activities, and interest choices are stored in
+            this browser. localStorage is not authentication or privacy
+            protection. All routes and sample profiles are publicly accessible.
           </p>
         </div>
       </div>
       <ComingNext title="Personalization with a purpose">
-        Profile editing, age-based recommendations, linked dependents, and
-        guardian consent are planned. This page establishes their layout and
-        data types.
+        Profile editing, linked dependents, and guardian consent are planned.
+        Discovery now uses simple age, interest, budget, and area rules. This
+        page establishes their layout and data types.
       </ComingNext>
     </>
   );
