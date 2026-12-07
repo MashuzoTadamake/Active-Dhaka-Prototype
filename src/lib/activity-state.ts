@@ -1,4 +1,10 @@
-import { activities, interestRecords, savedActivities } from "../data/demo.ts";
+import {
+  activities,
+  interestRecords,
+  savedActivities,
+  demoProfiles,
+  demoUser,
+} from "../data/demo.ts";
 
 export interface ActivityState {
   savedIds: string[];
@@ -9,19 +15,43 @@ const publicIds = new Set(
   activities.filter((a) => a.publicationState === "published").map((a) => a.id),
 );
 export const initialActivityState: ActivityState = {
-  savedIds: savedActivities.map((s) => s.activityId),
+  savedIds: savedActivities
+    .filter((s) => s.userId === demoUser.id)
+    .map((s) => s.activityId),
   interestedIds: interestRecords
-    .filter((i) => i.status === "interested")
+    .filter((i) => i.status === "interested" && i.userId === demoUser.id)
     .map((i) => i.activityId),
 };
 
-export function readActivityState(storage: Pick<Storage, "getItem">): {
+export const profileActivityStorageKey = (profileId: string) =>
+  `active-dhaka:activities:v2:${profileId}`;
+
+export function readActivityState(
+  storage: Pick<Storage, "getItem">,
+  profileId = demoUser.id,
+): {
   state: ActivityState;
   warning: string;
 } {
   try {
-    const raw = storage.getItem(activityStorageKey);
-    if (raw === null) return { state: initialActivityState, warning: "" };
+    if (!demoProfiles.some((p) => p.id === profileId))
+      throw Error("Unknown demo profile");
+    // Keep Prompt 2's shared collection as the adult's legacy data; other profiles never read it.
+    const raw =
+      storage.getItem(profileActivityStorageKey(profileId)) ??
+      (profileId === demoUser.id ? storage.getItem(activityStorageKey) : null);
+    if (raw === null)
+      return {
+        state: {
+          savedIds: savedActivities
+            .filter((s) => s.userId === profileId)
+            .map((s) => s.activityId),
+          interestedIds: interestRecords
+            .filter((i) => i.userId === profileId && i.status === "interested")
+            .map((i) => i.activityId),
+        },
+        warning: "",
+      };
     const value: unknown = JSON.parse(raw);
     if (
       !value ||
@@ -57,9 +87,14 @@ export function readActivityState(storage: Pick<Storage, "getItem">): {
 export function writeActivityState(
   storage: Pick<Storage, "setItem">,
   state: ActivityState,
+  profileId = demoUser.id,
 ) {
   try {
-    storage.setItem(activityStorageKey, JSON.stringify(state));
+    if (!demoProfiles.some((p) => p.id === profileId)) return false;
+    storage.setItem(
+      profileActivityStorageKey(profileId),
+      JSON.stringify(state),
+    );
     return true;
   } catch {
     return false;

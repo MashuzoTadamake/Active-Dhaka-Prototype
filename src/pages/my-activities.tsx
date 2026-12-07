@@ -9,7 +9,7 @@ import { activities } from "@/data/demo";
 
 type CollectionView = "upcoming" | "all" | "interested";
 export function MyActivitiesPage() {
-  const { savedIds, interestedIds } = useDemo();
+  const { savedIds, interestedIds, profile, identity } = useDemo();
   const [view, setView] = useState<CollectionView>("upcoming");
   const saved = activities
     .filter(
@@ -27,8 +27,12 @@ export function MyActivitiesPage() {
   return (
     <>
       <PageHeading
-        title="Your next chapter starts here."
-        description="Keep a good idea for later, or let your curiosity lead. Your plans start with a simple save."
+        title={
+          identity === "guardian"
+            ? `Plans for ${profile.firstName}.`
+            : "Your next chapter starts here."
+        }
+        description={`Saved activities and participation interest for ${profile.displayName}, age ${profile.age}. Switch demo profiles to compare separate collections.`}
       >
         <Button asChild>
           <Link to="/explore">
@@ -37,10 +41,11 @@ export function MyActivitiesPage() {
         </Button>
       </PageHeading>
       <DemoNote>
-        Your demo collection is shared across role previews in this browser. It
-        starts with a few fictional examples. Saves and interest changes stay
-        after refresh when browser storage is available; they do not register
-        you or reserve a seat.
+        This collection belongs to the fictional profile of {profile.firstName},
+        age {profile.age}. A guardian sees the same collection when managing
+        this profile. Saves and interest changes stay after refresh when browser
+        storage is available; they do not register this profile or record
+        guardian consent.
       </DemoNote>
       <div className="collection-views" aria-label="Activity collection view">
         {(

@@ -444,7 +444,10 @@ export const activities: Activity[] = [
 export const demoUser: UserProfile = {
   id: "user-demo",
   displayName: "Ariyan Rahman",
-  age: 20,
+  firstName: "Ariyan",
+  email: "ariyan.adult@example.invalid",
+  phone: "01XXX-000-101 (fictional)",
+  age: 21,
   neighborhood: "Aftabnagar",
   interests: ["sports", "arts", "volunteering"],
   isDemo: true,
@@ -452,20 +455,49 @@ export const demoUser: UserProfile = {
 export const demoChild: UserProfile = {
   id: "child-demo",
   displayName: "Riya Rahman",
-  age: 12,
+  firstName: "Riya",
+  age: 10,
   neighborhood: "Aftabnagar",
   interests: ["arts", "learning"],
   guardianId: "guardian-demo",
   isDemo: true,
 };
+export const demoTeen: UserProfile = {
+  id: "teen-demo",
+  displayName: "Nabil Rahman",
+  firstName: "Nabil",
+  age: 16,
+  neighborhood: "Uttara",
+  interests: ["sports", "learning", "volunteering"],
+  guardianId: "guardian-demo",
+  isDemo: true,
+};
+export const demoProfiles: UserProfile[] = [demoChild, demoTeen, demoUser];
+
 export const demoGuardian: GuardianProfile = {
   id: "guardian-demo",
   displayName: "Samira Rahman",
-  dependentIds: [demoChild.id],
+  age: 36,
+  neighborhood: "Aftabnagar",
+  email: "samira.guardian@example.invalid",
+  phone: "01XXX-000-201 (fictional)",
+  dependentIds: [demoChild.id, demoTeen.id],
   relationship: "Parent",
   isDemo: true,
 };
 export const savedActivities: SavedActivity[] = [
+  {
+    id: "saved-child-1",
+    userId: demoChild.id,
+    activityId: "badda-reading",
+    savedAt: "2026-12-06T10:00:00+06:00",
+  },
+  {
+    id: "saved-teen-1",
+    userId: demoTeen.id,
+    activityId: "mirpur-badminton",
+    savedAt: "2026-12-06T10:00:00+06:00",
+  },
   {
     id: "saved-1",
     userId: demoUser.id,
@@ -480,6 +512,20 @@ export const savedActivities: SavedActivity[] = [
   },
 ];
 export const interestRecords: InterestRecord[] = [
+  {
+    id: "interest-child-1",
+    userId: demoChild.id,
+    activityId: "aftabnagar-nature",
+    createdAt: "2026-12-06T12:00:00+06:00",
+    status: "interested",
+  },
+  {
+    id: "interest-teen-1",
+    userId: demoTeen.id,
+    activityId: "creative-studio",
+    createdAt: "2026-12-06T12:00:00+06:00",
+    status: "interested",
+  },
   {
     id: "interest-1",
     userId: demoUser.id,

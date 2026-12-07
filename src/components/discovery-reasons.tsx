@@ -1,5 +1,10 @@
-import { Check } from "lucide-react";
-import { discoveryReasons, type DiscoveryPreferences } from "@/lib/activities";
+import { Check, CircleAlert } from "lucide-react";
+import { useDiscoveryProfile } from "./demo-context";
+import {
+  activityEligibility,
+  discoveryReasons,
+  type DiscoveryPreferences,
+} from "@/lib/activities";
 import type { Activity } from "@/types";
 
 export function DiscoveryReasons({
@@ -9,16 +14,34 @@ export function DiscoveryReasons({
   activity: Activity;
   preferences: DiscoveryPreferences;
 }) {
-  const reasons = discoveryReasons(activity, preferences);
-  if (!reasons.length) return null;
+  const profile = useDiscoveryProfile();
+  const eligibility = activityEligibility(activity, profile);
+  const reasons = discoveryReasons(activity, preferences).filter(
+    (reason) => !reason.startsWith("Suitable for age"),
+  );
   return (
-    <ul className="match-reasons" aria-label="Why this activity matches">
-      {reasons.map((reason) => (
-        <li key={reason}>
-          <Check size={12} aria-hidden="true" />
-          {reason}
-        </li>
-      ))}
-    </ul>
+    <div className="profile-activity-fit">
+      <p
+        className={`eligibility-state ${eligibility.eligible ? "age-suitable" : "age-unsuitable"}`}
+      >
+        {eligibility.eligible ? (
+          <Check size={14} aria-hidden="true" />
+        ) : (
+          <CircleAlert size={14} aria-hidden="true" />
+        )}
+        <span>{eligibility.reason}</span>
+      </p>
+      {eligibility.guardianNotice && (
+        <p className="guardian-requirement">{eligibility.guardianNotice}</p>
+      )}
+      <ul className="match-reasons" aria-label="Why this activity matches">
+        {reasons.map((reason) => (
+          <li key={reason}>
+            <Check size={12} aria-hidden="true" />
+            {reason}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

@@ -20,7 +20,6 @@ const filterKeys = [
   "q",
   "category",
   "neighborhood",
-  "age",
   "fee",
   "maxFee",
   "from",
@@ -37,9 +36,11 @@ export function ExplorePage() {
   const filters: DiscoveryFilters = Object.fromEntries(
     filterKeys.map((key) => [key, params.get(key) ?? ""]),
   );
+  const includeOtherAges = params.get("ages") === "all";
+  filters.age = includeOtherAges ? "" : String(profile.age);
   const results = filterActivities(activities, filters);
   const error = filterError(filters);
-  const hasFilters = filterKeys.some((key) => filters[key]);
+  const hasFilters = includeOtherAges || filterKeys.some((key) => filters[key]);
   const budget = filters.maxFee
     ? Number(filters.maxFee)
     : filters.fee === "free"
@@ -48,7 +49,7 @@ export function ExplorePage() {
         ? lowCostLimit
         : undefined;
   const preferences: DiscoveryPreferences = {
-    age: filters.age ? Number(filters.age) : profile.age,
+    age: profile.age,
     interests:
       filters.category && Object.hasOwn(categoryLabels, filters.category)
         ? [filters.category as CategoryId]
@@ -57,7 +58,7 @@ export function ExplorePage() {
     neighborhood: filters.neighborhood || profile.neighborhood,
     budget,
   };
-  function update(key: keyof DiscoveryFilters, value: string) {
+  function update(key: keyof DiscoveryFilters | "ages", value: string) {
     setParams(
       (previous) => {
         const next = new URLSearchParams(previous);
@@ -107,17 +108,11 @@ export function ExplorePage() {
             </select>
           </div>
           <div className="discovery-field">
-            <label htmlFor="discovery-age">Participant age</label>
+            <label htmlFor="discovery-age">Selected profile age</label>
             <Input
               id="discovery-age"
-              type="number"
-              min="0"
-              max="120"
-              step="1"
-              inputMode="numeric"
-              placeholder={`Any age · sample profile ${profile.age}`}
-              value={filters.age}
-              onChange={(e) => update("age", e.target.value)}
+              value={`${profile.age} years · ${profile.firstName}`}
+              readOnly
               aria-describedby="discovery-help"
             />
           </div>
@@ -172,8 +167,8 @@ export function ExplorePage() {
           </div>
         </fieldset>
         <p id="discovery-help" className="discovery-help">
-          Age filters use the listed age range. Guardian requirements still
-          apply. Dates use Dhaka time.
+          Age suitability follows the selected demo profile. Guardian
+          requirements still apply. Dates use Dhaka time.
         </p>
         {error && (
           <p className="filter-error" role="alert">
@@ -202,13 +197,22 @@ export function ExplorePage() {
           </Button>
         ))}
       </div>
+      <label className="age-comparison-toggle">
+        <input
+          type="checkbox"
+          checked={includeOtherAges}
+          onChange={(e) => update("ages", e.target.checked ? "all" : "")}
+        />
+        Show all ages for comparison
+      </label>
       <div className="discovery-explanation">
         <strong>Why an activity might fit</strong>
         <p>
-          Simple rules use your filters and the fictional profile of{" "}
-          {profile.displayName} (age {profile.age}, {profile.neighborhood}).
-          Labels explain matching age, interests, budget, or area. They are not
-          an AI score or a guardian approval.
+          Age eligibility always uses the active fictional profile. Other
+          matches use your filters and the interests of {profile.displayName}{" "}
+          (age {profile.age}, {profile.neighborhood}). Labels explain matching
+          age, interests, budget, or area. They are not an AI score or a
+          guardian approval.
         </p>
       </div>
       <div className="results-heading discovery-results">

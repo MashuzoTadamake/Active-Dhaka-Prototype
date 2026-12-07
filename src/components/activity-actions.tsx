@@ -1,10 +1,12 @@
 import { Bookmark, Heart } from "lucide-react";
+import { isAgeEligible } from "@/lib/activities";
 import { useDemo } from "./demo-context";
 import { Button } from "./ui/button";
 import type { Activity } from "@/types";
 
 export function ActivityActions({ activity }: { activity: Activity }) {
-  const { savedIds, interestedIds, toggleSave, toggleInterested } = useDemo();
+  const { savedIds, interestedIds, toggleSave, toggleInterested, profile } =
+    useDemo();
   const saved = savedIds.includes(activity.id);
   const interested = interestedIds.includes(activity.id);
   return (
@@ -31,6 +33,7 @@ export function ActivityActions({ activity }: { activity: Activity }) {
             ? `Remove interest in ${activity.title}`
             : `Mark interested in ${activity.title}`
         }
+        disabled={!interested && !isAgeEligible(activity, profile.age)}
         aria-pressed={interested}
         onClick={() => toggleInterested(activity.id)}
       >

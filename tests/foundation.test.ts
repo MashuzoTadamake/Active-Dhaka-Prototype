@@ -8,6 +8,11 @@ import {
   savedActivities,
   interestRecords,
   submissions,
+  demoChild,
+  demoTeen,
+  demoUser,
+  demoGuardian,
+  demoProfiles,
 } from "../src/data/demo.ts";
 import {
   ageRange,
@@ -19,17 +24,26 @@ import {
   filterError,
   discoveryReasons,
   registrationStatus,
+  activityEligibility,
 } from "../src/lib/activities.ts";
 import {
   readActivityState,
   writeActivityState,
   toggleActivityId,
   initialActivityState,
+  activityStorageKey,
+  profileActivityStorageKey,
 } from "../src/lib/activity-state.ts";
 import {
   isDemoRole,
   readDemoRole,
   writeDemoRole,
+  isDemoIdentity,
+  readDemoSelection,
+  writeDemoSelection,
+  discoveryProfile,
+  organizerInformation,
+  profileStorageKey,
 } from "../src/lib/demo-role.ts";
 
 test("fictional fixtures are coherent and cover the requested content", () => {
@@ -378,4 +392,208 @@ test("collection storage validates malformed data and handles blocked storage", 
     ),
     false,
   );
+});
+
+test("all four demo identities resolve the requested ages and guardian-managed child", () => {
+  const base = {
+    identity: "adult" as const,
+    activeChildId: demoChild.id,
+    shareAdultDetails: false,
+  };
+  assert.equal(discoveryProfile({ ...base, identity: "child" }).age, 10);
+  assert.equal(discoveryProfile({ ...base, identity: "teen" }).age, 16);
+  assert.equal(discoveryProfile(base).age, 21);
+  assert.equal(
+    discoveryProfile({ ...base, identity: "guardian" }).id,
+    demoChild.id,
+  );
+  assert.equal(
+    discoveryProfile({
+      ...base,
+      identity: "guardian",
+      activeChildId: demoTeen.id,
+    }).id,
+    demoTeen.id,
+  );
+  assert.equal(
+    discoveryProfile({
+      ...base,
+      identity: "guardian",
+      activeChildId: demoUser.id,
+    }).id,
+    demoChild.id,
+  );
+  assert.ok(demoGuardian.age >= 18);
+  assert.ok(
+    demoGuardian.dependentIds.every((id) =>
+      demoProfiles.some((p) => p.id === id && p.age < 18),
+    ),
+  );
+  for (const [person, count] of [
+    [demoChild, 3],
+    [demoTeen, 8],
+    [demoUser, 9],
+  ] as const) {
+    const matches = filterActivities(activities, { age: String(person.age) });
+    assert.equal(matches.length, count);
+    assert.ok(matches.every((a) => activityEligibility(a, person).eligible));
+  }
+});
+
+test("eligibility explains both boundaries and guardian accompaniment separately", () => {
+  const childBasketball = activityEligibility(activities[0], demoChild);
+  assert.equal(childBasketball.eligible, false);
+  assert.match(childBasketball.reason, /Riya is 10; the minimum age is 16/);
+  const adultRobotics = activityEligibility(
+    activities.find((a) => a.id === "junior-robotics")!,
+    demoUser,
+  );
+  assert.equal(adultRobotics.eligible, false);
+  assert.match(adultRobotics.reason, /maximum age is 15/);
+  const childReading = activityEligibility(
+    activities.find((a) => a.id === "badda-reading")!,
+    demoChild,
+  );
+  assert.equal(childReading.eligible, true);
+  assert.match(childReading.guardianNotice, /guardian must accompany/);
+  assert.equal(activityEligibility(activities[1], demoUser).guardianNotice, "");
+  assert.equal(activityEligibility(activities[0], demoTeen).eligible, true);
+});
+
+test("organizer previews minimize information at the 13 and 18 age boundaries", () => {
+  const child = organizerInformation(demoChild, true, demoGuardian);
+  assert.deepEqual(
+    child.fields.map(([label]) => label),
+    [
+      "Child first name",
+      "Child age",
+      "Guardian name",
+      "Guardian email",
+      "Guardian phone",
+    ],
+  );
+  assert.equal(child.fields[0][1], "Riya");
+  assert.ok(!child.fields.some(([, value]) => value === demoChild.displayName));
+  for (const age of [13, 16, 17]) {
+    const teen = organizerInformation(
+      {
+        ...demoTeen,
+        age,
+        email: "teen@example.invalid",
+        phone: "DO NOT SHARE",
+      },
+      true,
+      demoGuardian,
+    );
+    assert.deepEqual(teen.fields, [
+      ["First name", "Nabil"],
+      ["Age", String(age)],
+    ]);
+  }
+  const twelve = organizerInformation(
+    { ...demoChild, age: 12 },
+    false,
+    demoGuardian,
+  );
+  assert.ok(twelve.fields.some(([label]) => label === "Guardian email"));
+  const adult = { ...demoUser, age: 18 };
+  assert.deepEqual(organizerInformation(adult, false, demoGuardian).fields, []);
+  assert.deepEqual(organizerInformation(adult, true, demoGuardian).fields, [
+    ["Name", adult.displayName],
+    ["Email", adult.email],
+    ["Phone", adult.phone],
+  ]);
+  assert.deepEqual(
+    organizerInformation({ ...adult, email: undefined, phone: undefined }, true)
+      .fields,
+    [["Name", adult.displayName]],
+  );
+  assert.match(
+    organizerInformation(demoChild, false).fields.at(-1)![1],
+    /guardian contact is needed/,
+  );
+  assert.ok(demoGuardian.email.endsWith(".invalid"));
+  assert.ok(demoUser.email?.endsWith(".invalid"));
+  assert.match(demoGuardian.phone, /XXX/);
+});
+
+test("profile selection persists, validates linked minors, and defaults sharing to off", () => {
+  const values = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      values.set(key, value);
+    },
+  };
+  const selection = {
+    identity: "guardian" as const,
+    activeChildId: demoTeen.id,
+    shareAdultDetails: true,
+  };
+  assert.equal(writeDemoSelection(storage, selection), true);
+  assert.deepEqual(readDemoSelection(storage), selection);
+  values.set(
+    profileStorageKey,
+    JSON.stringify({
+      identity: "__proto__",
+      activeChildId: demoUser.id,
+      shareAdultDetails: "true",
+    }),
+  );
+  assert.deepEqual(readDemoSelection(storage), {
+    identity: "adult",
+    activeChildId: demoChild.id,
+    shareAdultDetails: false,
+  });
+  values.set(profileStorageKey, "{");
+  assert.equal(readDemoSelection(storage).identity, "adult");
+  for (const value of ["__proto__", "toString", null, {}, "organizer"])
+    assert.equal(isDemoIdentity(value), false);
+  for (const value of ["child", "teen", "adult", "guardian"])
+    assert.equal(isDemoIdentity(value), true);
+  assert.equal(
+    writeDemoSelection(
+      {
+        setItem: () => {
+          throw Error("denied");
+        },
+      },
+      selection,
+    ),
+    false,
+  );
+});
+
+test("collections are isolated per profile and Prompt 2 data migrates only to the adult", () => {
+  const values = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      values.set(key, value);
+    },
+  };
+  const legacy = { savedIds: ["dhanmondi-photo"], interestedIds: [] };
+  values.set(activityStorageKey, JSON.stringify(legacy));
+  assert.deepEqual(readActivityState(storage, demoUser.id).state, legacy);
+  assert.deepEqual(readActivityState(storage, demoChild.id).state.savedIds, [
+    "badda-reading",
+  ]);
+  assert.deepEqual(readActivityState(storage, demoTeen.id).state.savedIds, [
+    "mirpur-badminton",
+  ]);
+  const childState = {
+    savedIds: ["aftabnagar-nature"],
+    interestedIds: ["badda-reading"],
+  };
+  writeActivityState(storage, childState, demoChild.id);
+  assert.deepEqual(readActivityState(storage, demoChild.id).state, childState);
+  assert.deepEqual(readActivityState(storage, demoUser.id).state, legacy);
+  assert.deepEqual(readActivityState(storage, demoTeen.id).state.savedIds, [
+    "mirpur-badminton",
+  ]);
+  writeActivityState(storage, { savedIds: [], interestedIds: [] }, demoUser.id);
+  assert.deepEqual(readActivityState(storage, demoUser.id).state.savedIds, []);
+  assert.ok(values.has(profileActivityStorageKey(demoChild.id)));
+  assert.ok(readActivityState(storage, "__proto__").warning);
+  assert.equal(writeActivityState(storage, childState, "unknown"), false);
 });

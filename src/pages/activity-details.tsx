@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -14,6 +14,7 @@ import {
 import { activities, organizers } from "@/data/demo";
 import {
   ageRange,
+  activityEligibility,
   categoryLabels,
   formatDate,
   formatFee,
@@ -32,6 +33,7 @@ export function ActivityDetailsPage() {
   const { activityId } = useParams();
   const [previewOpen, setPreviewOpen] = useState(false);
   const profile = useDiscoveryProfile();
+  useEffect(() => setPreviewOpen(false), [profile.id]);
   const activity = activities.find(
     (a) => a.id === activityId && a.publicationState === "published",
   );
@@ -45,7 +47,10 @@ export function ActivityDetailsPage() {
       </div>
     );
   const organizer = organizers.find((o) => o.id === activity.organizerId);
-  const status = registrationStatus(activity);
+  const eligibility = activityEligibility(activity, profile);
+  const status =
+    registrationStatus(activity) ||
+    (!eligibility.eligible ? eligibility.reason : "");
   return (
     <div className="site-container page-content">
       <Link className="back-link" to="/explore">
@@ -114,13 +119,6 @@ export function ActivityDetailsPage() {
                 neighborhood: profile.neighborhood,
               }}
             />
-            {(profile.age < activity.minAge ||
-              (activity.maxAge !== null && profile.age > activity.maxAge)) && (
-              <p className="eligibility-mismatch">
-                The sample profile’s age is outside this activity’s range. You
-                can still save it as a demo example.
-              </p>
-            )}
           </section>
           <section className="detail-section">
             <h2>Where you’ll meet</h2>
@@ -269,6 +267,11 @@ export function ActivityDetailsPage() {
               </span>
             </div>
             <ActivityActions activity={activity} />
+            {eligibility.guardianNotice && (
+              <p className="guardian-requirement">
+                {eligibility.guardianNotice}
+              </p>
+            )}
             {status && <p className="registration-status">{status}</p>}
             <Button
               className="w-full"

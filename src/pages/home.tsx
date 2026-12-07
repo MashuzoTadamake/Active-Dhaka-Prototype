@@ -18,6 +18,7 @@ import {
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useDiscoveryProfile } from "@/components/demo-context";
 import { ActivityCard } from "@/components/activity-card";
 import { categories, activities } from "@/data/demo";
 import {
@@ -49,12 +50,13 @@ export function HomePage() {
   const [query, setQuery] = useState("");
   const [neighborhood, setNeighborhood] = useState("");
   const navigate = useNavigate();
-  const published = filterActivities(activities);
-  const freeActivities = filterActivities(activities, { fee: "free" }).slice(
+  const profile = useDiscoveryProfile();
+  const published = filterActivities(activities, { age: String(profile.age) });
+  const freeActivities = filterActivities(published, { fee: "free" }).slice(
     0,
     3,
   );
-  const lowCostActivities = filterActivities(activities, {
+  const lowCostActivities = filterActivities(published, {
     fee: "low-cost",
   }).slice(0, 3);
   function search(event: FormEvent) {
@@ -205,8 +207,8 @@ export function HomePage() {
             <div>
               <h2>Your next good plan starts here.</h2>
               <p>
-                A few ideas to get you out there. All listings are demonstration
-                content.
+                Age-suitable ideas for {profile.firstName} ({profile.age}). All
+                listings are demonstration content.
               </p>
             </div>
             <Link className="text-link" to="/explore">
@@ -263,6 +265,19 @@ export function HomePage() {
               <ActivityCard key={activity.id} activity={activity} />
             ))}
           </div>
+          {lowCostActivities.length === 0 && (
+            <div className="profile-section-empty">
+              <p>
+                No paid low-cost samples match {profile.firstName}’s age yet.
+                Try the free activities or compare all age ranges in Explore.
+              </p>
+              <Button variant="outline" asChild>
+                <Link to="/explore?fee=free">
+                  Explore free activities <ArrowRight />
+                </Link>
+              </Button>
+            </div>
+          )}
         </div>
       </section>
       <section className="site-container how-it-works">

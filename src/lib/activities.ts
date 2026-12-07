@@ -1,4 +1,4 @@
-import type { Activity, CategoryId } from "../types/index.ts";
+import type { Activity, CategoryId, UserProfile } from "../types/index.ts";
 
 export interface DiscoveryFilters {
   q?: string;
@@ -183,4 +183,18 @@ export function formatDate(date: string, options?: Intl.DateTimeFormatOptions) {
 }
 export function formatFee(fee: number) {
   return fee === 0 ? "Free" : `৳${fee.toLocaleString("en-BD")}`;
+}
+
+export function activityEligibility(activity: Activity, profile: UserProfile) {
+  const eligible = isAgeEligible(activity, profile.age);
+  const reason = eligible
+    ? `Age-suitable for ${profile.firstName} (${profile.age}). Accepted ages: ${ageRange(activity)}.`
+    : profile.age < activity.minAge
+      ? `Not age-eligible: ${profile.firstName} is ${profile.age}; the minimum age is ${activity.minAge}.`
+      : `Not age-eligible: ${profile.firstName} is ${profile.age}; the maximum age is ${activity.maxAge}.`;
+  const guardianNotice =
+    profile.age < 18 && activity.guardianRequired
+      ? "A guardian must accompany this profile. This demo records no consent."
+      : "";
+  return { eligible, reason, guardianNotice };
 }

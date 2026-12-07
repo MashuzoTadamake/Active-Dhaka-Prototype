@@ -20,27 +20,49 @@ Vite prints the development URL. The production build is written to `dist/`.
 
 - Preserved Prompt 1’s React/Vite/TypeScript architecture, Tailwind theme, shadcn-style owned controls, Lucide icons, local fonts, and responsive shared layouts.
 - Home search, category shortcuts, featured samples, separate free and low-cost sections, a simple how-it-works guide, and activity discovery CTAs. Low-cost means paid activities from ৳1 to ৳300.
-- Explore combines text/category/area/participant-age/free-paid-low-cost/budget/inclusive-date-range filters. Date and price sort options, result counts, clear filters, invalid-input feedback, and empty results work from URL query parameters.
+- Explore combines text/category/area/free-paid-low-cost/budget/inclusive-date-range filters with the selected profile’s age. “Show all ages for comparison” reveals incompatible listings with explicit reasons; old `age` query values never override the active profile. Date and price sort options, result counts, clear filters, invalid-input feedback, and empty results work from URL query parameters.
 - Details show age and guardian requirements, Dhaka date/time, optional registration deadlines and seats, fictional fees, organizer data, and an area-only external map link. Missing organizer, venue, date, deadline, seats, and image data have fallbacks.
 - Shared Save and Interested actions work on cards and details. My Activities offers upcoming saved, all saved, and interested views, including persistent removals and empty lists.
 - Matching explanations use explicit age, interest, budget, and area rules. No machine learning or numerical recommendation score is used.
 - Registration preview explains what a real organizer would handle. It creates no booking, reserves no seat, sends no details, and takes no payment. Past, started, full, and deadline-closed samples explain why the preview is unavailable.
 - All 15 listings remain fictional. Only 12 published activities appear in public discovery; all publication states remain visible in read-only admin/organizer previews.
-- No backend, database, external authentication, payment system, or new dependency was added for discovery.
+- No backend, database, external authentication, payment system, dependency, route, or application module was added for the profile experience. Existing models, context, helpers, and components were extended.
 
 ## Working user journey
 
-1. Search from Home or select a category, free activity, or low-cost shortcut.
-2. Combine filters in Explore, sort the results, and read the plain matching explanations.
-3. Open an activity, review its requirements, deadline, availability, and organizer. The map links to the real area, never to the fictional venue.
-4. Save or mark interest, then open My Activities. Remove a save or interest at any time; refresh to verify the collection persists.
-5. Preview registration without making a real reservation. Guardian consent and actual registration remain outside this demo.
+1. Choose Child (10), Teen (16), Adult (21), or Guardian from the persistent fictional-profile switcher. A guardian can select either linked minor.
+2. Search from Home or select an age-suitable category, free activity, or low-cost shortcut.
+3. Combine filters in Explore, sort the results, and read the plain matching explanations.
+4. Open an activity, review its requirements, deadline, availability, and organizer. The map links to the real area, never to the fictional venue.
+5. Save or mark age-eligible interest, then open My Activities. Remove a save or interest at any time; refresh to verify the collection persists.
+6. Preview registration without making a real reservation. Guardian consent and actual registration remain outside this demo.
+
+## Faculty demonstration profiles
+
+| Identity | Demonstration |
+| --- | --- |
+| Child: Riya, 10 | Three published age-suitable samples; guardian accompaniment notices; incompatible-age explanations in comparison mode; first name/age plus guardian contact preview. |
+| Teen: Nabil, 16 | Eight age-suitable samples; separate saves and interests; organizer preview shows first name and age only, even when adult sharing was enabled earlier. |
+| Adult: Ariyan, 21 | Nine age-suitable samples with interest and area matching; separate collection; optional fictional name/email/phone sharing, off by default. |
+| Guardian: Samira, 36 | Switch between Riya (10) and Nabil (16), explore for the active minor, inspect their basic profile, saves and interests, and compare the same proposed privacy rules. |
+
+These counts describe age suitability, not live seat availability or registration approval. All relationships are fixed fictional fixtures. New interest and registration previews are unavailable for incompatible ages; saving remains available for comparison. Existing interest flags can always be removed. Guardian review does not record attendance approval or consent.
+
+### Proposed organizer-facing information
+
+- Under 13: child first name and age, guardian name, fictional guardian email and phone placeholder.
+- Ages 13–17: first name and age only. No email, phone, guardian contact, or last name appears in the preview.
+- Adults: no details by default. The voluntary checkbox includes the fictional name and any provided fictional email/phone. It never inserts contact details that are missing.
+
+The preview is on `/profile`, updates immediately for the active person, and sends nothing. These are proposed prototype rules, not legal compliance or secure privacy controls. Addresses use the reserved `.invalid` domain; phone placeholders contain `XXX` and cannot be called. No real personal data is collected.
 
 ## Browser demo state
 
 - `active-dhaka:demo-role:v1` stores the role preview preference.
-- `active-dhaka:activities:v1` stores `{ savedIds, interestedIds }` for one shared browser collection across all role previews.
-- A fresh browser starts with the original fictional example selections. An intentionally empty saved collection stays empty after refresh.
+- `active-dhaka:demo-profile:v1` stores the selected identity, active linked minor ID, and adult sharing choice.
+- `active-dhaka:activities:v2:<profile-id>` stores `{ savedIds, interestedIds }` separately for Riya, Nabil, and Ariyan. A guardian and a linked minor intentionally use the same minor collection.
+- Prompt 2’s `active-dhaka:activities:v1` shared record remains intact and is read only as legacy adult data when no v2 adult record exists. Saving an empty v2 adult list prevents old data from reappearing. Other profiles never inherit that shared record.
+- A fresh browser starts with fictional example selections belonging to each profile. An intentionally empty saved collection stays empty after refresh.
 - Stored activity IDs are validated and deduplicated; unknown and unpublished IDs are discarded. Malformed or inaccessible storage displays an explanation. Actions remain usable in memory when writing fails.
 - This state belongs to the browser, not an authenticated account. Other tabs are not synchronized live; reload to read another tab’s changes. Clearing site data resets the examples.
 
@@ -49,14 +71,14 @@ Vite prints the development URL. The production build is written to `dist/`.
 | Route | Purpose |
 | --- | --- |
 | `/` | Home and discovery entry points |
-| `/explore` | Published activities; query parameters `q`, `category`, `neighborhood`, `age`, `fee`, `maxFee`, `from`, `to`, `sort` |
+| `/explore` | Published activities; query parameters `q`, `category`, `neighborhood`, `ages=all`, `fee`, `maxFee`, `from`, `to`, `sort`; age follows the selected demo profile |
 | `/activities/:activityId` | Published sample activity details |
 | `/my-activities` | Persistent saved/interested collection and upcoming view |
-| `/profile` | Sample profile and guardian dashboard; guardian role changes the lead profile |
+| `/profile` | Four demo identities, proposed organizer-data preview, and guardian management of linked minors |
 | `/organizer` | Sample organizer verification and submission states |
 | `/admin` | All sample listings and organizer verification overview |
 
-All routes are accessible to everyone in this academic demo. A role change is a UI preview, **not authentication, authorization, or privacy protection**. Nothing registers a participant, verifies an organizer, sends a message, or takes payment. The role preference and saved/interested activity IDs are written to localStorage. Matching uses filters and a clearly identified fictional profile; profile editing and guardian consent are deferred.
+All routes are accessible to everyone in this academic demo. A role change is a UI preview, **not authentication, authorization, or privacy protection**. Nothing registers a participant, verifies an organizer, sends a message, or takes payment. Role/profile preferences, the voluntary fictional sharing choice, and per-profile activity IDs are written to localStorage. Matching uses filters and the active fictional profile. These controls simulate permissions only; real profile editing, authentication, and guardian consent remain outside scope.
 
 ## Folder structure
 
@@ -67,22 +89,22 @@ src/
   index.css               Tailwind theme tokens, shared styles, breakpoints
   components/
     ui/                   Reusable Button, Badge, Card, and Input primitives
-    layout.tsx            Public header, role switcher, footer, route focus
+    layout.tsx            Public header, workspace/profile/child switchers, footer, focus
     dashboard-layout.tsx  Shared workspace navigation and layout
-    demo-context.tsx      Role and activity collection state/persistence
+    demo-context.tsx      Active identity/child and per-profile collection persistence
     activity-card.tsx     Reusable listing card with actions and explanations
     activity-actions.tsx  Shared Save / Interested controls
     activity-deadline.tsx Deadline and closed-state presentation
     activity-image.tsx    Image with unavailable-image fallback
-    discovery-reasons.tsx Plain rule-match explanations
+    discovery-reasons.tsx Age eligibility, guardian notices, and matching reasons
     page-parts.tsx        Page headings, notices, empty/next-phase states
   pages/                  Home, Explore, Details, four workspaces, not-found
   data/demo.ts            Fictional categories, listings, profiles, records
   types/index.ts          Eight domain interfaces and shared union types
   lib/
     activities.ts         Filters, sorts, matching rules, eligibility, dates
-    activity-state.ts     Validated collection persistence and ID toggling
-    demo-role.ts          Validated role persistence with failure handling
+    activity-state.ts     Per-profile collections and legacy adult-data migration
+    demo-role.ts          Identity/role persistence and organizer-data minimization
     utils.ts              shadcn class-name merging helper
 public/
   images/                 Locally served illustrative stock photography
@@ -95,15 +117,15 @@ PRODUCT.md                Confirmed product scope and constraints
 DESIGN.md                 Implemented visual system and extension guidance
 ```
 
-## Ready for Prompt 3
+## Ready for the next prompt
 
-Discovery, Save/Interested state, deadlines, availability, and rule explanations are working. Extend the existing `Activity`, `UserProfile`, `GuardianProfile`, and submission models for editable preferences, explicit guardian consent, or organizer/admin demo workflows. Keep actual eligibility/consent decisions separate from discovery labels and keep one shared source of activity data.
+The four-identity switcher, linked-minor dashboard, per-profile collections, age explanations, and proposed organizer-information rules are working. Extend the existing models and helpers for an explicit demo guardian-consent workflow or organizer/admin review. Editable real accounts, secure permissions, actual registration, and legal compliance are not implemented.
 
-The browser collection stores IDs rather than copying activity objects, so deadline/venue updates automatically appear everywhere. Available seats are static fictional values and do not decrement on Save, Interested, or preview registration. Per-person accounts, multi-tab conflict resolution, calendar reminders, real registration, guardian linking, submissions, and moderation actions are not implemented.
+The browser collection stores IDs rather than copying activity objects, so deadline/venue updates appear everywhere. Available seats remain static fictional values and never decrement on Save, Interested, or registration preview. Live multi-tab synchronization and real message delivery remain outside scope.
 
 ## Verification
 
-`npm test` covers fixture integrity, publication filtering, compound discovery filters, inclusive age/date/budget boundaries, sorting without mutation, truthful matching explanations, registration status, and storage reload/corruption/failure behavior. `npm run build` type-checks and creates the production bundle.
+`npm test` covers all four identities, age limits and guardian explanations, privacy boundaries at 13/18, voluntary sharing, per-profile isolation, legacy migration, corruption/storage failure, and the existing discovery/date/budget/sort logic. `npm run build` type-checks and creates the production bundle.
 
 The optional browser check requires a running development server, an already installed `playwright-core`, and Chromium:
 
@@ -111,7 +133,7 @@ The optional browser check requires a running development server, an already ins
 PLAYWRIGHT_MODULE=/path/to/playwright-core BROWSER_BIN=/path/to/chromium node tests/browser-check.cjs
 ```
 
-It checks 48 route/viewport combinations (320, 390, 768, 1440px), search and filters, URL refresh, registration preview, Save/Interested persistence and removals, empty collections, mobile navigation, and blocked storage/image fallbacks. Screenshots and its report are written to ignored `.impeccable/review/prompt2/`.
+It checks all four identities over 80 route/viewport combinations (320, 390, 768, 1440px), immediate eligibility updates, guardian child switching, privacy previews and adult opt-in, separate collections across refresh/removal, legacy data migration, existing discovery filters, registration preview, mobile navigation, and blocked storage/image fallbacks. Screenshots and its report are written to ignored `.impeccable/review/prompt3/`.
 
 ## Deployment
 

@@ -12,12 +12,19 @@ import {
   ChevronDown,
   Compass,
   FlaskConical,
+  UsersRound,
   Menu,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useDemo } from "./demo-context";
-import { isDemoRole, roleLabels } from "@/lib/demo-role";
+import {
+  isDemoRole,
+  roleLabels,
+  isDemoIdentity,
+  identityLabels,
+} from "@/lib/demo-role";
+import { demoGuardian, demoProfiles } from "@/data/demo";
 import type { DemoRole } from "@/types";
 
 export const roleRoutes: Record<DemoRole, string> = {
@@ -73,6 +80,64 @@ function RoleSwitcher() {
           ))}
         </select>
         <ChevronDown size={13} aria-hidden="true" />
+      </div>
+    </div>
+  );
+}
+
+function ProfileSwitcher() {
+  const { identity, setIdentity, profile, activeChildId, setActiveChild } =
+    useDemo();
+  return (
+    <div className="profile-preview-bar">
+      <div className="site-container profile-preview-inner">
+        <div className="profile-preview-title">
+          <UsersRound size={20} />
+          <div>
+            <strong>Fictional demo profiles</strong>
+            <span>No real accounts or secure permissions</span>
+          </div>
+        </div>
+        <div className="profile-switch-field">
+          <label htmlFor="demo-identity">Demo profile</label>
+          <select
+            id="demo-identity"
+            value={identity}
+            onChange={(e) => {
+              if (isDemoIdentity(e.target.value)) setIdentity(e.target.value);
+            }}
+          >
+            {Object.entries(identityLabels).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
+        {identity === "guardian" && (
+          <div className="profile-switch-field">
+            <label htmlFor="active-child">Exploring for</label>
+            <select
+              id="active-child"
+              value={activeChildId}
+              onChange={(e) => setActiveChild(e.target.value)}
+            >
+              {demoProfiles
+                .filter((p) => demoGuardian.dependentIds.includes(p.id))
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.firstName} · age {p.age}
+                  </option>
+                ))}
+            </select>
+          </div>
+        )}
+        <Link className="text-link profile-manage-link" to="/profile">
+          {identity === "guardian"
+            ? `Manage ${profile.firstName}’s profile`
+            : "View profile & privacy"}
+          <ArrowUpRight size={15} />
+        </Link>
       </div>
     </div>
   );
@@ -175,6 +240,7 @@ export function Layout() {
           </nav>
         )}
       </header>
+      <ProfileSwitcher />
       {storageNotice && (
         <div className="storage-notice" role="status">
           {storageNotice}

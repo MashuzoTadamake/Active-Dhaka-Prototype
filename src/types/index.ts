@@ -1,4 +1,5 @@
 export type DemoRole = "participant" | "guardian" | "organizer" | "admin";
+export type DemoIdentity = "child" | "teen" | "adult" | "guardian";
 export type PublicationState = "draft" | "pending" | "published" | "rejected";
 export type CategoryId =
   "sports" | "arts" | "learning" | "volunteering" | "outdoors" | "community";
@@ -36,6 +37,9 @@ export interface Activity {
 export interface UserProfile {
   id: string;
   displayName: string;
+  firstName: string;
+  email?: string;
+  phone?: string;
   age: number;
   neighborhood: string;
   interests: CategoryId[];
@@ -46,6 +50,10 @@ export interface UserProfile {
 export interface GuardianProfile {
   id: string;
   displayName: string;
+  age: number;
+  neighborhood: string;
+  email: string;
+  phone: string;
   dependentIds: string[];
   relationship: string;
   isDemo: true;
