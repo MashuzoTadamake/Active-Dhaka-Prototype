@@ -153,6 +153,7 @@ export function Layout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
   const { role, storageNotice, activityNotice } = useDemo();
+  const menuButton = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   const previousPath = useRef(location.pathname);
   useEffect(() => {
@@ -189,7 +190,15 @@ export function Layout() {
           <RoleSwitcher />
         </div>
       </div>
-      <header className="header">
+      <header
+        className="header"
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && menuOpen) {
+            setMenuOpen(false);
+            menuButton.current?.querySelector("button")?.focus();
+          }
+        }}
+      >
         <div className="site-container header-inner">
           <Brand />
           <nav className="desktop-nav" aria-label="Main navigation">
@@ -199,7 +208,7 @@ export function Layout() {
               </NavLink>
             ))}
           </nav>
-          <div className="header-actions">
+          <div className="header-actions" ref={menuButton}>
             <Button variant="ghost" className="profile-link" asChild>
               <Link to="/profile">My profile</Link>
             </Button>
@@ -213,7 +222,7 @@ export function Layout() {
               size="icon"
               className="mobile-menu-toggle"
               aria-expanded={menuOpen}
-              aria-controls="mobile-navigation"
+              aria-controls={menuOpen ? "mobile-navigation" : undefined}
               aria-label={menuOpen ? "Close menu" : "Open menu"}
               onClick={() => setMenuOpen(!menuOpen)}
             >
@@ -233,7 +242,16 @@ export function Layout() {
               ["/organizer", "Organizer dashboard"],
               ["/admin", "Admin dashboard"],
             ].map(([to, label]) => (
-              <NavLink key={to} to={to} end={to === "/"}>
+              <NavLink
+                key={to}
+                to={to}
+                end={to === "/"}
+                onClick={() => {
+                  setMenuOpen(false);
+                  if (location.pathname === to)
+                    mainRef.current?.focus({ preventScroll: true });
+                }}
+              >
                 {label}
                 <ArrowUpRight size={16} />
               </NavLink>

@@ -30,6 +30,7 @@ export function ActivityImage({
       alt={alt}
       className={className}
       loading={lazy ? "lazy" : "eager"}
+      fetchPriority={lazy ? "auto" : "high"}
       width="1200"
       height="800"
       onError={() => setFailed(true)}

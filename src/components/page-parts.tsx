@@ -1,4 +1,4 @@
-import { ArrowRight, Construction, ShieldCheck } from "lucide-react";
+import { ArrowRight, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "./ui/button";
 import type { ReactNode } from "react";
@@ -33,25 +33,6 @@ export function DemoNote({ children }: { children?: ReactNode }) {
     </div>
   );
 }
-export function ComingNext({
-  title,
-  children,
-}: {
-  title: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="coming-next">
-      <div className="coming-next-icon">
-        <Construction size={22} />
-      </div>
-      <div>
-        <h2>{title}</h2>
-        <p>{children}</p>
-      </div>
-    </div>
-  );
-}
 export function EmptyState({
   title,
   description,
@@ -61,7 +42,7 @@ export function EmptyState({
 }) {
   return (
     <div className="empty-state">
-      <h2>{title}</h2>
+      <h1>{title}</h1>
       <p>{description}</p>
       <Button asChild variant="outline">
         <Link to="/explore">

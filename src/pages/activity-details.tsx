@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowRight,
@@ -31,9 +31,12 @@ import { useDemo } from "@/components/demo-context";
 
 export function ActivityDetailsPage() {
   const { activityId } = useParams();
+  const { state } = useLocation();
+  const exploreSearch =
+    typeof state?.exploreSearch === "string" ? `?${state.exploreSearch}` : "";
   const [previewOpen, setPreviewOpen] = useState(false);
   const { profile, activities } = useDemo();
-  useEffect(() => setPreviewOpen(false), [profile.id]);
+  useEffect(() => setPreviewOpen(false), [profile.id, activityId]);
   const activity = activities.find(
     (a) => a.id === activityId && a.publicationState === "published",
   );
@@ -53,7 +56,10 @@ export function ActivityDetailsPage() {
     (!eligibility.eligible ? eligibility.reason : "");
   return (
     <div className="site-container page-content">
-      <Link className="back-link" to="/explore">
+      <Link
+        className="back-link"
+        to={{ pathname: "/explore", search: exploreSearch }}
+      >
         <ArrowLeft size={16} />
         Back to explore
       </Link>

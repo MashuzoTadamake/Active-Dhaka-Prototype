@@ -36,18 +36,6 @@ export function DashboardLayout() {
             Admin dashboard
           </NavLink>
         </nav>
-        <div className="workspace-note">
-          <Users size={21} />
-          <strong>Every perspective, one demo.</strong>
-          <p>
-            All workspaces are open for presentation. The role switcher is a
-            preview tool, not a sign-in.
-          </p>
-          <ShieldCheck size={17} />
-        </div>
-      </aside>
-      <div className="dashboard-main">
-        <Outlet key={demoVersion} />
         <div className="dashboard-reset">
           {confirmReset ? (
             <div>
@@ -85,6 +73,18 @@ export function DashboardLayout() {
             </Button>
           )}
         </div>
+        <div className="workspace-note">
+          <Users size={21} />
+          <strong>Every perspective, one demo.</strong>
+          <p>
+            All workspaces are open for presentation. The role switcher is a
+            preview tool, not a sign-in.
+          </p>
+          <ShieldCheck size={17} />
+        </div>
+      </aside>
+      <div className="dashboard-main">
+        <Outlet key={demoVersion} />
       </div>
     </div>
   );

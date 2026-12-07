@@ -2,12 +2,14 @@
 
 A responsive, clickable faculty presentation prototype for discovering age-appropriate activities in Dhaka. **All listings, people, venues, organizer verification labels, and records are fictional demonstration content.**
 
+The [five-minute demo guide](DEMO_GUIDE.md) includes exact form values and the faculty presentation sequence. [Prototype limitations](PROTOTYPE_LIMITATIONS.md) explains browser storage and what a real service would need.
+
 ## Run locally
 
 Requires Node.js 22.18+ (tested with Node.js 24) and npm.
 
 ```sh
-npm install
+npm ci
 npm run dev
 npm test
 npm run build
@@ -126,12 +128,6 @@ PRODUCT.md                Confirmed product scope and constraints
 DESIGN.md                 Implemented visual system and extension guidance
 ```
 
-## Ready for the next prompt
-
-The four-identity switcher, linked-minor dashboard, per-profile collections, age explanations, and proposed organizer-information rules are working. Extend the existing models and helpers for an explicit demo guardian-consent workflow. Editable real accounts, secure permissions, actual registration, and legal compliance are not implemented.
-
-The browser collection stores IDs rather than copying activity objects, so deadline/venue updates appear everywhere. Available seats remain static fictional values and never decrement on Save, Interested, or registration preview. Live multi-tab synchronization and real message delivery remain outside scope.
-
 ## Verification
 
 `npm test` covers all four identities, age limits and guardian explanations, privacy boundaries at 13/18, voluntary sharing, per-profile isolation, legacy migration, corruption/storage failure, and the existing discovery/date/budget/sort logic. `npm run build` type-checks and creates the production bundle.
@@ -144,9 +140,14 @@ PLAYWRIGHT_MODULE=/path/to/playwright-core BROWSER_BIN=/path/to/chromium node te
 
 It checks all four identities over 80 route/viewport combinations (320, 390, 768, 1440px), immediate eligibility updates, guardian child switching, privacy previews and adult opt-in, separate collections across refresh/removal, legacy data migration, existing discovery filters, registration preview, mobile navigation, and blocked storage/image fallbacks. Screenshots and its report are written to ignored `.impeccable/review/prompt4/`.
 
-## Deployment
+## Deploy to Vercel
 
-Import this repository into Vercel using the Vite preset, `npm run build`, and output directory `dist`. The committed `vercel.json` supports refreshes and direct links to client routes. No environment variables or external services are required. Hosting has not been deployed or tested on Vercel.
+1. Push the version you want to present to GitHub and import that repository as a Vercel project.
+2. Select the **Vite** framework preset and the repository root. The checked-in `vercel.json` sets the build command to `npm run build` and the output directory to `dist`. Leave environment variables empty.
+3. Deploy. Open the generated URL and directly load and refresh `/explore`, `/activities/creative-studio`, and `/admin`. The SPA rewrite serves the React entry point for these routes while leaving images and bundled assets at their own paths.
+4. On the presentation browser, use **Reset Demo Data** from a dashboard before a rehearsal. Use the deployed URL throughout the demo, because it has its own browser storage separate from localhost.
+
+To rehearse the production bundle locally, run `npm run build` and `npm run preview`. Use the URL Vite prints. [Vercel’s Vite deployment guide](https://vercel.com/docs/frameworks/frontend/vite) covers SPA deep links.
 
 ## Image credits
 

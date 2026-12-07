@@ -52,9 +52,10 @@ function ActivityForm({
               maxLength={100}
             />
           </label>
-          <label>
-            Category
+          <div className="workflow-select">
+            <label htmlFor="listing-category">Category</label>
             <select
+              id="listing-category"
               name="category"
               defaultValue={activity?.categoryId ?? ""}
               required
@@ -66,7 +67,7 @@ function ActivityForm({
                 </option>
               ))}
             </select>
-          </label>
+          </div>
           <label className="workflow-wide">
             Description
             <textarea

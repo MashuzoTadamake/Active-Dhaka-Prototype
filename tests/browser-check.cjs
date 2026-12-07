@@ -509,6 +509,57 @@ fs.mkdirSync(out, { recursive: true });
     report.interactions.push(
       "legacy migration to adult only, blocked storage stays usable, existing image fallback",
     );
+    await visit("/");
+    await choose("adult");
+    await page
+      .getByLabel("What would you like to try?", { exact: true })
+      .fill("workshop");
+    await page
+      .getByRole("button", { name: "Search activities", exact: true })
+      .click();
+    await page.waitForURL("**/explore?q=workshop");
+    await page.getByLabel("Maximum budget (৳)", { exact: true }).fill("700");
+    await count(1);
+    await page.locator(".activity-card h3 a").click();
+    await page
+      .getByRole("heading", {
+        name: "Make your mark: creative studio",
+        exact: true,
+      })
+      .waitFor();
+    const workshopSave = page.getByRole("button", {
+      name: "Save Make your mark: creative studio",
+      exact: true,
+    });
+    if (await workshopSave.count()) await workshopSave.click();
+    await page
+      .getByRole("button", {
+        name: "Remove Make your mark: creative studio from saved activities",
+        exact: true,
+      })
+      .waitFor();
+    await page
+      .getByRole("link", { name: "Back to explore", exact: true })
+      .click();
+    await page.waitForURL("**/explore?q=workshop&maxFee=700");
+    await page.locator(".activity-card h3 a").click();
+    await page
+      .getByRole("heading", {
+        name: "Make your mark: creative studio",
+        exact: true,
+      })
+      .waitFor();
+    await choose("guardian");
+    await page
+      .getByLabel("Exploring for", { exact: true })
+      .selectOption("child-demo");
+    await page
+      .getByText(/Riya is 10; the minimum age is 12/)
+      .first()
+      .waitFor();
+    report.interactions.push(
+      "faculty start: home search, affordable workshop, save, return to filters, guardian eligibility",
+    );
     // Drive the same listing through every workspace and reload between decisions.
     await page.setViewportSize({ width: 390, height: 844 });
     await visit("/organizer");
@@ -529,7 +580,7 @@ fs.mkdirSync(out, { recursive: true });
       capacity: "12",
       organizerDetails: "Fictional community art team",
     }))
-      await page.locator(`[name="${name}"]`).fill(value);
+      await page.locator(`.workflow-form [name="${name}"]`).fill(value);
     await page.getByLabel("Category", { exact: true }).selectOption("arts");
     await page.getByRole("button", { name: "Submit for review" }).click();
     await page.getByText("End time must be after the start time.").waitFor();
@@ -541,11 +592,9 @@ fs.mkdirSync(out, { recursive: true });
       .waitFor();
     const search = "/explore?q=" + encodeURIComponent(title);
     const listing = () =>
-      page
-        .locator(".workflow-panel")
-        .filter({
-          has: page.getByRole("heading", { name: title, exact: true }),
-        });
+      page.locator(".workflow-panel").filter({
+        has: page.getByRole("heading", { name: title, exact: true }),
+      });
     await visit(search);
     await count(0);
     await visit("/admin");
@@ -569,7 +618,7 @@ fs.mkdirSync(out, { recursive: true });
       .getByRole("button", { name: "Edit " + title })
       .click();
     await page
-      .getByLabel("Description", { exact: true })
+      .locator('.workflow-form textarea[name="description"]')
       .fill("Fictional workshop. Meet at the front entrance.");
     await page.getByRole("button", { name: "Resubmit for review" }).click();
     await visit("/admin");

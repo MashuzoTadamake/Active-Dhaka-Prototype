@@ -259,6 +259,7 @@ export function ExplorePage() {
             <ActivityCard
               activity={activity}
               preferences={preferences}
+              exploreSearch={params.toString()}
               key={activity.id}
             />
           ))}

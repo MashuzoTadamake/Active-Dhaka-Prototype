@@ -26,9 +26,11 @@ import type { Activity } from "@/types";
 export function ActivityCard({
   activity,
   preferences,
+  exploreSearch,
 }: {
   activity: Activity;
   preferences?: DiscoveryPreferences;
+  exploreSearch?: string;
 }) {
   const profile = useDiscoveryProfile();
   const organizer = organizers.find((o) => o.id === activity.organizerId);
@@ -36,6 +38,7 @@ export function ActivityCard({
     <Card className="activity-card group">
       <Link
         to={`/activities/${activity.id}`}
+        state={{ exploreSearch }}
         className="activity-image-link"
         tabIndex={-1}
         aria-hidden="true"
@@ -52,7 +55,7 @@ export function ActivityCard({
           {activity.neighborhood}, Dhaka
         </p>
         <h3>
-          <Link to={`/activities/${activity.id}`}>
+          <Link to={`/activities/${activity.id}`} state={{ exploreSearch }}>
             {activity.title}
             <ArrowUpRight size={17} />
           </Link>

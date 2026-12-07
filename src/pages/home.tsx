@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useDemo } from "@/components/demo-context";
+import { ActivityImage } from "@/components/activity-image";
 import { ActivityCard } from "@/components/activity-card";
 import { categories } from "@/data/demo";
 import {
@@ -128,12 +129,10 @@ export function HomePage() {
           </div>
           <div className="hero-visual">
             <div className="hero-photo">
-              <img
+              <ActivityImage
                 src="/images/community.jpg"
                 alt="Illustrative photo of friends enjoying time together outdoors"
-                width="1200"
-                height="800"
-                fetchPriority="high"
+                lazy={false}
               />
             </div>
             <div className="hero-note">
