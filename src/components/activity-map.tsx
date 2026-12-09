@@ -58,11 +58,12 @@ function Tiles() {
 
 function FitTo({ points }: { points: [number, number][] }) {
   const map = useMap();
-  const key = points.join(";"); // refit only when the marker set changes
+  const key = JSON.stringify(points); // refit only when the marker set changes
   useEffect(() => {
-    if (points.length)
+    const bounds: [number, number][] = JSON.parse(key);
+    if (bounds.length)
       // No animation: quick filter changes would interrupt an animated zoom and strand markers off-screen.
-      map.fitBounds(points, { padding: [40, 40], maxZoom: 14, animate: false });
+      map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14, animate: false });
   }, [key, map]);
   return null;
 }
@@ -209,10 +210,10 @@ function PickHandler({ onPick }: { onPick: (point: L.LatLng) => void }) {
 
 function FollowPoint({ point }: { point?: [number, number] }) {
   const map = useMap();
-  const key = point?.join(",");
+  const [lat, lng] = point ?? [];
   useEffect(() => {
-    if (point) map.panTo(point);
-  }, [key, map]);
+    if (lat !== undefined && lng !== undefined) map.panTo([lat, lng]);
+  }, [lat, lng, map]);
   return null;
 }
 
