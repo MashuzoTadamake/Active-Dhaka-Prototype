@@ -64,9 +64,9 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
     };
     const login = async (email, valid = true, secret = password) => {
       await logout();
-      await page.getByLabel("Email", { exact: true }).fill(email);
-      await page.getByLabel("Demo password").fill(secret);
-      await page.getByRole("button", { name: "Log in", exact: true }).click();
+      await page.getByLabel("Email address", { exact: true }).fill(email);
+      await page.getByLabel("Password", { exact: true }).fill(secret);
+      await page.getByRole("button", { name: "Sign In", exact: true }).click();
       if (valid) {
         const path =
           email === addresses.admin
@@ -97,27 +97,21 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
           `Age ${age} · ${age < 13 ? "Child" : age < 18 ? "Teen" : "Adult"}`,
         ),
       );
-      const next = page.getByRole("button", { name: "Continue", exact: true });
-      await next.click();
-      await next.click();
+      const create = page.getByRole("button", { name: "Create Account" });
       if (age < 13) {
         await text(expected);
+        assert.equal(await create.isDisabled(), true);
         return;
       }
+      const type = page.getByLabel("Account type");
       if (age < 18 && role !== "participant") {
-        assert.equal(
-          await page
-            .getByRole("radio", { name: /^Organizer|^Guardian/ })
-            .count(),
-          0,
-        );
+        assert.deepEqual(await type.locator("option").allTextContents(), [
+          "Teen Participant",
+        ]);
         return;
       }
-      await page
-        .getByRole("radio", { name: new RegExp(`^${role}`, "i") })
-        .check();
-      await next.click();
-      await page.getByLabel("Fictional name").fill(name);
+      await type.selectOption(role);
+      await page.getByLabel("Full name").fill(name);
       if (age < 18)
         await page
           .getByLabel("Guardian email")
@@ -131,24 +125,21 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
       }
       const phone = page.getByLabel(/Fictional (contact )?phone/);
       if (await phone.count()) await phone.fill("01XXX-000-401");
-      await page.getByLabel("Email", { exact: true }).fill(email);
-      await page.getByLabel("Demo password").fill(secret);
-      await page
-        .getByRole("button", {
-          name: age < 18 ? "Request guardian approval" : "Create demo account",
-        })
-        .click();
+      await page.getByLabel("Email address", { exact: true }).fill(email);
+      await page.getByLabel("Password", { exact: true }).fill(secret);
+      await page.getByLabel("Confirm password", { exact: true }).fill(secret);
+      await create.click();
       if (secret.length < 8)
         assert.equal(
           await page
-            .getByLabel("Demo password")
+            .getByLabel("Password", { exact: true })
             .evaluate((input) => input.validity.tooShort),
           true,
         );
       else
         await text(
           expected ||
-            (age < 18 ? "Pending Guardian Approval" : "Demo account created"),
+            (age < 18 ? "Pending Guardian Approval" : "Account created"),
         );
     };
     const markers = page.locator(".activity-map .leaflet-marker-icon");
@@ -894,7 +885,7 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
     await page.getByRole("button", { name: "Reset Demo Data" }).click();
     await page.getByRole("button", { name: "Restore demo examples" }).click();
     await page.reload();
-    await visible(page.getByRole("link", { name: "Demo login", exact: true }));
+    await visible(page.getByRole("link", { name: "Sign In", exact: true }));
     await details(listing);
     await text("This activity isn’t available.");
     await login(addresses.adult);

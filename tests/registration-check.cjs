@@ -55,21 +55,18 @@ const password = "ActiveDemo2026";
       await page.setViewportSize({ width: 1440, height: 900 });
     };
     const dob = () => page.getByLabel("Date of birth", { exact: true });
-    const next = () => click("Continue");
+    const types = () =>
+      page.getByLabel("Account type").locator("option").allTextContents();
     const start = async (age, expected) => {
       await visit("/register");
       await dob().fill(birthday(age));
-      await next();
       await see(`Age ${age} · ${expected}`);
-      assert.equal(
-        await page.evaluate(() => document.activeElement?.textContent),
-        "Your age group",
-      );
-      await next();
     };
     const fill = async (name, email, guardian) => {
-      await page.getByLabel("Fictional name").fill(name);
-      await page.getByLabel("Email", { exact: true }).fill(email);
+      await page.getByLabel("Full name").fill(name);
+      await page.getByLabel("Password", { exact: true }).fill(password);
+      await page.getByLabel("Confirm password", { exact: true }).fill(password);
+      await page.getByLabel("Email address", { exact: true }).fill(email);
       if (guardian !== undefined)
         await page.getByLabel("Guardian email").fill(guardian);
       else if (
@@ -87,12 +84,12 @@ const password = "ActiveDemo2026";
       preservePage = false,
     ) => {
       if (!preservePage) await visit("/login");
-      const emailField = page.getByLabel("Email", { exact: true });
+      const emailField = page.getByLabel("Email address", { exact: true });
       await button("Log out").or(emailField).first().waitFor();
       if (await button("Log out").isVisible()) await click("Log out");
       await emailField.fill(email);
-      await page.getByLabel("Demo password").fill(secret);
-      await click("Log in");
+      await page.getByLabel("Password", { exact: true }).fill(secret);
+      await click("Sign In");
       if (destination) await page.waitForURL(origin + destination);
       else await see(message);
     };
@@ -116,13 +113,47 @@ const password = "ActiveDemo2026";
       assert.equal(state.unlabeled, 0);
     };
 
-    await visit("/register");
+    await visit("/");
+    await page
+      .getByRole("link", { name: "Sign Up", exact: true })
+      .filter({ visible: true })
+      .click();
+    await page.waitForURL(origin + "/register");
+    await page
+      .getByRole("link", { name: "Sign In", exact: true })
+      .filter({ visible: true })
+      .last()
+      .click();
+    await page.waitForURL(origin + "/login");
+    assert.equal(
+      await page.getByLabel("Password", { exact: true }).inputValue(),
+      "",
+    );
+    assert.equal(
+      await page.getByLabel("Fictional accounts").isVisible(),
+      false,
+    );
+    await page.getByText("Use a demo account", { exact: true }).click();
+    await page.getByLabel("Fictional accounts").selectOption(seedTeen);
+    assert.equal(
+      await page.getByLabel("Email address", { exact: true }).inputValue(),
+      seedTeen,
+    );
+    assert.equal(
+      await page.getByLabel("Password", { exact: true }).inputValue(),
+      password,
+    );
+    await page
+      .locator("main")
+      .getByRole("link", { name: "Sign Up", exact: true })
+      .click();
+    await page.waitForURL(origin + "/register");
     await dob().fill("2026-12-11");
-    await next();
     await see(/valid date of birth/);
+    assert.equal(await button("Create Account").isDisabled(), true);
     await dob().fill("2012-02-30");
-    await next();
-    await see(/valid date of birth/);
+    assert.equal(await button("Create Account").isDisabled(), true);
+    await page.getByText("Try a fictional example", { exact: true }).click();
     for (const [age, example] of [
       [10, "Child"],
       [16, "Teen"],
@@ -134,7 +165,8 @@ const password = "ActiveDemo2026";
       assert.equal(await dob().inputValue(), birthday(age));
     }
     await start(12, "Child");
-    assert.equal(await page.getByRole("radio").count(), 0);
+    assert.deepEqual(await types(), []);
+    assert.equal(await button("Create Account").isDisabled(), true);
     await start(10, "Child");
     await see(
       "Children under 13 need a parent or guardian to create and manage their profile.",
@@ -147,23 +179,18 @@ const password = "ActiveDemo2026";
     await signIn(samira, "/profile", undefined, password, true);
     await see("Guardian dashboard");
     await start(10, "Child");
-    await click("Create a guardian account");
+    await page.getByRole("link", { name: "Create a guardian account" }).click();
     await dob().fill(birthday(17));
-    await next();
+
     await see("A guardian must be at least 18 years old.");
+    await page.getByText("Try a fictional example", { exact: true }).click();
     await click("Try Guardian — Age 35");
-    await next();
-    await next();
-    assert.equal(await page.getByRole("radio").count(), 1);
-    assert.equal(
-      await page.getByRole("radio", { name: /^Guardian/ }).isChecked(),
-      true,
-    );
+    assert.deepEqual(await types(), ["Guardian"]);
     await saveShot("guardian", 390);
-    await next();
+
     await fill("Mira Guardian", "family.auth@example.invalid");
-    await click("Create demo account");
-    await see("Demo account created");
+    await click("Create Account");
+    await see("Account created");
     await page
       .getByRole("link", { name: "Sign in to add a child profile" })
       .click();
@@ -189,27 +216,19 @@ const password = "ActiveDemo2026";
       await see(
         "To create a teen account, you need permission from your parent or guardian.",
       );
-      assert.equal(await page.getByRole("radio").count(), 1);
-      assert.equal(
-        await page
-          .getByRole("radio", { name: /^(Guardian|Organizer)/ })
-          .count(),
-        0,
-      );
+      assert.deepEqual(await types(), ["Teen Participant"]);
       if (age === 17) continue;
-      await next();
+
       const email = `teen${age}@example.invalid`;
       await fill(`Teen${age} Demo`, email, adult);
-      await click("Request guardian approval");
+      await click("Create Account");
       await see(/active fictional guardian/);
       await page.getByLabel("Guardian email").fill(samira);
-      await click("Request guardian approval");
+      await click("Create Account");
       await see("Pending Guardian Approval");
       if (age === 16) {
         await saveShot("teen", 1440);
-        await page
-          .getByRole("link", { name: "Open demo guardian sign-in" })
-          .click();
+        await page.getByRole("link", { name: "Open guardian sign-in" }).click();
         await signIn(
           samira,
           "/profile#teen-consent",
@@ -269,15 +288,13 @@ const password = "ActiveDemo2026";
       .getByRole("link", { name: "Request guardian approval again" })
       .click();
     await dob().fill(birthday(16));
-    await next();
-    await next();
-    await next();
+
     assert.equal(
-      await page.getByLabel("Email", { exact: true }).inputValue(),
+      await page.getByLabel("Email address", { exact: true }).inputValue(),
       teen16,
     );
     await fill("Teen16 Demo", teen16, samira);
-    await click("Request guardian approval");
+    await click("Create Account");
     await see("Pending Guardian Approval");
     await signIn(teen16, null, /Pending Guardian Approval/);
     await signIn(samira, "/profile");
@@ -290,21 +307,46 @@ const password = "ActiveDemo2026";
       .waitFor();
 
     await start(18, "Adult");
-    assert.equal(await page.getByRole("radio").count(), 3);
+    assert.deepEqual(await types(), [
+      "Adult Participant",
+      "Organizer",
+      "Guardian",
+    ]);
     await saveShot("adult", 1440);
-    await next();
+
     assert.equal(await page.getByLabel("Guardian email").count(), 0);
     await fill("Adult Demo", adult);
-    await click("Create demo account");
+    await page
+      .getByLabel("Confirm password", { exact: true })
+      .fill("WrongDemo2026");
+    await click("Create Account");
+    await see("Passwords do not match.");
+    await page.getByLabel("Confirm password", { exact: true }).fill(password);
+    await click("Create Account");
     await see(/already uses that email/);
     const adultNew = "adult.auth@example.invalid";
     await fill("Adult Demo", adultNew);
-    await click("Create demo account");
-    await see("Demo account created");
+    await click("Create Account");
+    await see("Account created");
     await signIn(adultNew, "/");
     await start(25, "Adult");
-    await page.getByRole("radio", { name: /^Organizer/ }).check();
-    await next();
+    await page.getByLabel("Account type").selectOption("organizer");
+    await dob().fill(birthday(17));
+    assert.deepEqual(await types(), ["Teen Participant"]);
+    assert.equal(await page.getByLabel("Guardian email").count(), 1);
+    await dob().fill(birthday(25));
+    assert.deepEqual(await types(), [
+      "Adult Participant",
+      "Organizer",
+      "Guardian",
+    ]);
+    assert.equal(await page.getByLabel("Guardian email").count(), 0);
+    assert.equal(
+      await page.getByLabel("Account type").inputValue(),
+      "participant",
+    );
+    await page.getByLabel("Account type").selectOption("organizer");
+
     await fill("Organizer Demo", "organizer.auth@example.invalid");
     await page
       .getByLabel("Organization name")
@@ -312,8 +354,8 @@ const password = "ActiveDemo2026";
     await page.getByLabel("Organization type").selectOption("academy");
     await page.getByLabel("Fictional contact phone").fill("01XXX-000-402");
     await page.getByLabel("Area served").fill("Uttara");
-    await click("Create demo account");
-    await see("Demo account created");
+    await click("Create Account");
+    await see("Account created");
     await signIn("organizer.auth@example.invalid", "/organizer");
     await visit("/login");
     await click("Simulate session expiration");
@@ -357,11 +399,6 @@ const password = "ActiveDemo2026";
         await start(age, bracket);
         await layout(width);
         layouts++;
-        if (age >= 13) {
-          await next();
-          await layout(width);
-          layouts++;
-        }
       }
     }
     await visit("/profile");

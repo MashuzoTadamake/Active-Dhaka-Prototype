@@ -14,11 +14,11 @@ npm run build
 npm run preview
 ```
 
-The shared public password for the fictional accounts is `ActiveDemo2026`. Pick an example on **Demo login** or create a fictional account using an address such as `name@example.invalid`. Use X placeholders in phone numbers. **Reset Demo Data** in the workspace sidebar restores the starting examples. See [DEMO_GUIDE.md](DEMO_GUIDE.md) for the presentation and [WBS_COMPLIANCE.md](WBS_COMPLIANCE.md) for acceptance evidence.
+The shared public password for the fictional accounts is `ActiveDemo2026`. Open **Use a demo account** on the sign-in page to pick an example, or create a fictional account using an address such as `name@example.invalid`. Use X placeholders in phone numbers. **Reset Demo Data** in the workspace sidebar restores the starting examples. See [DEMO_GUIDE.md](DEMO_GUIDE.md) for the presentation and [WBS_COMPLIANCE.md](WBS_COMPLIANCE.md) for acceptance evidence.
 
 ## Registration and demo sign-in
 
-Open **Demo login → Create an account**. Enter a fictional birthday or choose one of five **Try** examples. The registration steps calculate the age on the Dhaka calendar and show the account options for that age.
+Open **Sign Up** from the homepage or sign-in page. Enter a fictional date of birth. The form immediately shows the account options for that age using the Dhaka calendar. Enter the public demo password in both password fields. For a presentation, **Try a fictional example** can fill the form.
 
 - **Under 13:** Create or sign in to an adult guardian account, then add a linked child profile from the guardian dashboard. A child profile has no login.
 - **13–17:** Enter an existing fictional guardian’s email from this browser. Use `samira.guardian@example.invalid` for the seeded demo. The request appears in that guardian’s **Teen consent requests** section. Approval enables sign-in. Rejection keeps the account inactive and exposes a retry link after a valid sign-in attempt.

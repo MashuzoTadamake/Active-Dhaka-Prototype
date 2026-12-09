@@ -15,16 +15,16 @@ To start over, open a workspace such as **My activities**, choose **Reset Demo D
 ## 1. Start with discovery and accounts
 
 1. **3.1 Age-matched home feed.** Open Home signed out and point out the guest-age prompt. Enter 10, then 21. The feed shows approved, active matches in deadline order. Refresh to clear the temporary age. After logging in, change **Temporary age override**, then choose **Use profile age** to restore automatic matching.
-2. **1.1 Registration with date of birth.** Open **Demo login → Create an account**. Choose **Try Child — Age 10** and continue twice to see the guardian routes. Choose **Create a guardian account**, enter the adult guardian’s birthday or use **Try Guardian — Age 35**, then continue through the Guardian and Account information steps. Enter `family@example.invalid`, a fictional name, the sample phone, and the demo password. After creating the account, try the same email again to show the duplicate error.
+2. **1.1 Registration with date of birth.** Choose **Sign Up** from the homepage. Enter a fictional birthday at age 10 to see the guardian options and disabled **Create Account** button. Choose **Create a guardian account**, use an adult birthday, then enter `family@example.invalid`, a fictional full name, the sample phone, and the public demo password in both password fields. Submit again with the same email to show duplicate validation. **Try a fictional example** can fill these details during a presentation.
 3. **1.2 Login, logout and session management.** Try the new guardian email with an incorrect demo password. Show the generic error, then log in correctly and refresh. Open **Demo session → Simulate session expiration** to show the seven-day inactivity outcome. Log back in.
 4. **1.3 Guardian-managed child profiles.** Open **My dashboard → Add child profile**. Add Fia (age 9) and Kite (age 6), using fictional birthdays. Edit one profile, then switch with **Exploring for**. Show the changing feed. Each child has a separate collection and neither has login credentials.
 
 ## Teen guardian consent (proposed enhancement)
 
-1. Sign out. Open **Create an account → Try Teen — Age 16**. Continue through age classification and the Participant card. Use the prefilled fictional email and Samira’s guardian address, then choose **Request guardian approval**.
-2. Show **Pending Guardian Approval**. Try signing in as the new teen with the demo password to show the inactive account. Use **Open demo guardian sign-in**, or sign in as `samira.guardian@example.invalid`, and go to **Teen consent requests**.
+1. Sign out. Open **Sign Up → Try a fictional example → Try Teen — Age 16**. Show that Teen Participant is the only account type. Use the prefilled fictional email and Samira’s guardian address, then choose **Create Account**.
+2. Show **Pending Guardian Approval**. Try signing in as the new teen with the demo password to show the inactive account. Use **Open guardian sign-in**, or sign in as `samira.guardian@example.invalid`, and go to **Teen consent requests**.
 3. Choose **Approve request**. Sign out and sign in as the new teen to open their age-matched feed. To demonstrate rejection, create another teen request, reject it as Samira, and try to sign in as the teen. Choose **Request guardian approval again**, use the same fictional birthday and account email, and send a new request.
-4. Try **Adult Participant** and **Adult Organizer** on the same registration page. Show how the adult cards and account fields differ from the teen path. The administrator example remains in **Demo login**.
+4. Try **Adult Participant** and **Adult Organizer** on the same registration page. Show how the adult cards and account fields differ from the teen path. The administrator example is under **Use a demo account** on the sign-in page.
 
 The four registration screenshots are in [docs/registration](docs/registration).
 

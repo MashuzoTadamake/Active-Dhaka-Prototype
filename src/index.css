@@ -3775,147 +3775,26 @@ td [class*="rounded-full"] {
   }
 }
 
-.registration-panel {
-  max-width: 48rem;
+.auth-page {
+  max-width: 44rem;
+  margin-inline: auto;
 }
 
-.registration-progress {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0.35rem;
-  margin: 0 0 1.5rem;
-  padding: 0;
-  list-style: none;
+.auth-page .account-panel {
+  margin-block: 1rem;
 }
 
-.registration-progress li {
-  display: grid;
-  gap: 0.4rem;
-  justify-items: center;
-  border-bottom: 2px solid var(--border);
-  color: var(--muted-foreground);
-  padding: 0 0.125rem 0.55rem;
-  text-align: center;
-  font-size: 0.75rem;
+.auth-page .workflow-form > p:last-child {
+  margin-bottom: 0;
 }
 
-.registration-progress li > span:first-child {
-  border-radius: 50%;
-  background: var(--secondary);
-  width: 1.55rem;
-  line-height: 1.55rem;
-}
-
-.registration-progress li[data-done="true"],
-.registration-progress li[aria-current="step"] {
-  border-color: var(--primary);
-  color: var(--primary);
-}
-
-.registration-progress li[aria-current="step"] > span:first-child {
-  background: var(--primary);
-  color: var(--primary-foreground);
-}
-
-.registration-form h2:focus {
-  outline: none;
-}
-
-.registration-form > label {
-  max-width: 18rem;
-}
-
-.registration-samples {
-  background: var(--secondary);
-  border-radius: 0.75rem;
-  padding: 1rem;
-}
-
-.registration-samples p {
-  margin-bottom: 0.5rem;
-}
-
-.registration-roles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  gap: 0.75rem;
-  border: 0;
-  padding: 0;
-  min-width: 0;
-}
-
-.workflow-form .registration-role {
-  display: flex;
-  align-items: flex-start;
-  cursor: pointer;
-  gap: 0.6rem;
-  padding: 0.9rem;
-  border: 1px solid var(--input);
-  border-radius: 0.75rem;
-}
-
-.registration-role:hover,
-.registration-role:has(input:checked) {
-  background: var(--secondary);
-  border-color: var(--primary);
-}
-
-.registration-role:has(input:focus-visible) {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-
-.registration-role input {
-  accent-color: var(--primary);
-  flex: none;
-  margin-top: 0.2rem;
-}
-
-.registration-role svg {
-  flex: none;
-}
-
-.registration-role small {
-  display: block;
-  margin-top: 0.35rem;
+.auth-page .account-panel > p:last-child {
+  margin-top: 1rem;
 }
 
 .registration-age {
   font-weight: 700;
   color: var(--primary);
-}
-
-.registration-form p > svg,
-.account-panel form p > svg {
-  display: inline-block;
-  vertical-align: middle;
-  margin-right: 0.25rem;
-}
-
-.account-footer {
-  margin-top: 1rem;
-}
-
-#teen-consent {
-  scroll-margin-top: 1.5rem;
-}
-
-.registration-step-compact {
-  display: none;
-}
-
-.registration-navigation {
-  margin-top: 0.65rem;
-}
-
-@media (max-width: 39rem) {
-  .registration-step-full {
-    display: none;
-  }
-
-  .registration-step-compact {
-    display: inline;
-  }
 }
 
 .registration-guardian-link {
@@ -3925,4 +3804,43 @@ td [class*="rounded-full"] {
   padding-block: 0.5rem;
   white-space: normal;
   text-align: center;
+}
+
+.account-panel form p > svg {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 0.25rem;
+}
+
+.account-panel .account-examples {
+  margin: 0.75rem 0;
+}
+
+.account-examples .workflow-select {
+  max-width: 20rem;
+}
+
+.desktop-auth-links,
+.mobile-auth-links {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.mobile-auth-links {
+  display: none;
+}
+
+#teen-consent {
+  scroll-margin-top: 1.5rem;
+}
+
+@media (max-width: 700px) {
+  .desktop-auth-links {
+    display: none;
+  }
+
+  .mobile-auth-links {
+    display: flex;
+  }
 }

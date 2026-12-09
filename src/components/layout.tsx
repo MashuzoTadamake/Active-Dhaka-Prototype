@@ -147,8 +147,8 @@ export function Layout() {
       "/profile": "Profile & guardian dashboard",
       "/organizer": "Organizer dashboard",
       "/admin": "Admin dashboard",
-      "/login": "Demo login",
-      "/register": "Create demo account",
+      "/login": "Sign In",
+      "/register": "Sign Up",
     };
     document.title = `${titles[location.pathname] ?? (location.pathname.startsWith("/activities/") ? "Activity details" : "Page not found")} | Active Dhaka`;
   }, [location.pathname]);
@@ -166,9 +166,20 @@ export function Layout() {
               An academic prototype with fictional listings.
             </span>
           </p>
-          <Link className="text-link" to="/login">
-            {account ? "Demo session" : "Demo login"}
-          </Link>
+          {account ? (
+            <Link className="text-link" to="/login">
+              Demo session
+            </Link>
+          ) : (
+            <div className="mobile-auth-links">
+              <Link className="text-link" to="/login">
+                Sign In
+              </Link>
+              <Link className="text-link" to="/register">
+                Sign Up
+              </Link>
+            </div>
+          )}
         </div>
       </div>
       <header
@@ -190,14 +201,27 @@ export function Layout() {
             ))}
           </nav>
           <div className="header-actions" ref={menuButton}>
-            <Button variant="ghost" className="profile-link" asChild>
-              <Link to="/profile">My profile</Link>
-            </Button>
-            <Button asChild className="dashboard-link">
-              <Link to={role ? roleRoutes[role] : "/login"}>
-                {account ? "My dashboard" : "Log in"} <ArrowUpRight />
-              </Link>
-            </Button>
+            {account ? (
+              <>
+                <Button variant="ghost" className="profile-link" asChild>
+                  <Link to="/profile">My profile</Link>
+                </Button>
+                <Button asChild className="dashboard-link">
+                  <Link to={role ? roleRoutes[role] : "/profile"}>
+                    My dashboard <ArrowUpRight />
+                  </Link>
+                </Button>
+              </>
+            ) : (
+              <div className="desktop-auth-links">
+                <Button asChild variant="outline">
+                  <Link to="/register">Sign Up</Link>
+                </Button>
+                <Button asChild>
+                  <Link to="/login">Sign In</Link>
+                </Button>
+              </div>
+            )}
             <Button
               variant="ghost"
               size="icon"

@@ -1,13 +1,4 @@
-import {
-  ArrowLeft,
-  ArrowRight,
-  Building2,
-  CheckCircle2,
-  Clock3,
-  Compass,
-  ShieldCheck,
-  UsersRound,
-} from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useDemo } from "@/components/demo-context";
@@ -94,39 +85,13 @@ const childMessage =
   "Children under 13 need a parent or guardian to create and manage their profile.";
 const teenMessage =
   "To create a teen account, you need permission from your parent or guardian.";
-const accountTypes = {
-  participant: {
-    title: "Participant",
-    Icon: Compass,
-    description:
-      "Find activities, explore the map, save listings and express interest.",
-  },
-  organizer: {
-    title: "Organizer",
-    Icon: Building2,
-    description:
-      "Create listings, add covers, pin venues on the map and manage interest.",
-  },
-  guardian: {
-    title: "Guardian",
-    Icon: UsersRound,
-    description: "Manage child profiles and respond to teen consent requests.",
-  },
-};
-type RegistrationRole = keyof typeof accountTypes;
+type RegistrationRole = "participant" | "organizer" | "guardian";
 const examples = [
   ["Try Child — Age 10", 10, "participant"],
   ["Try Teen — Age 16", 16, "participant"],
   ["Try Adult Participant — Age 21", 21, "participant"],
   ["Try Adult Organizer — Age 25", 25, "organizer"],
   ["Try Guardian — Age 35", 35, "guardian"],
-] as const;
-const steps = [
-  ["Date of birth", "Birthday"],
-  ["Age classification", "Age"],
-  ["Account type", "Type"],
-  ["Account information", "Details"],
-  ["Confirmation", "Finish"],
 ] as const;
 const destinations: Record<DemoRole, string> = {
   participant: "/",
@@ -136,109 +101,97 @@ const destinations: Record<DemoRole, string> = {
 };
 const field = (draft: FormData, name: string) => String(draft.get(name) ?? "");
 
-function RegistrationForm() {
+function RegistrationForm({ guardianOnly }: { guardianOnly: boolean }) {
   const { register, accounts } = useDemo();
   const { state } = useLocation();
-  const retry = typeof state?.retryEmail === "string";
-  const [step, setStep] = useState(0);
+  const retryEmail =
+    typeof state?.retryEmail === "string" ? state.retryEmail : "";
   const [dob, setDob] = useState("");
-  const [childDob, setChildDob] = useState("");
   const [role, setRole] = useState<RegistrationRole>("participant");
-  const [draft, setDraft] = useState(() => {
-    const form = new FormData();
-    if (retry) form.set("email", state.retryEmail);
-    return form;
-  });
+  const [sample, setSample] = useState<FormData>();
+  const [sampleVersion, setSampleVersion] = useState(0);
   const [error, setError] = useState("");
   const [confirmation, setConfirmation] = useState<{
     email: string;
     guardianEmail?: string;
   }>();
-  const heading = useRef<HTMLHeadingElement>(null);
-  const moved = useRef(false);
+  const confirmationHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (moved.current) heading.current?.focus();
-    else moved.current = true;
-  }, [step, childDob]);
+    if (confirmation) confirmationHeading.current?.focus();
+  }, [confirmation]);
 
   const age = ageOn(dob);
   const bracket = age === null ? null : ageBracket(age);
-  const effectiveRole = childDob
+  const eligible = age !== null && age >= (guardianOnly ? 18 : 13);
+  const chosenRole = guardianOnly
     ? "guardian"
     : bracket === "Teen"
       ? "participant"
       : role;
-  const knownGuardian = accounts.find(
-    (person) =>
-      person.role === "guardian" &&
-      person.email === guardianEmail &&
-      !person.suspended,
-  );
 
-  function go(next: number) {
-    setError("");
-    setStep(next);
+  function changeBirthday(value: string) {
+    setDob(value);
+    if ((ageOn(value) ?? 0) < 18) setRole("participant");
+    setError(
+      value && ageOn(value) === null
+        ? "Enter a valid date of birth that is today or earlier."
+        : "",
+    );
   }
-  function sample(sampleAge: number, sampleRole: RegistrationRole) {
-    setDob(demoBirthday(sampleAge));
-    setRole(sampleRole);
-    const sampleData = new FormData();
-    const names = {
-      participant: sampleAge < 18 ? "Tuli Demo" : "Nila Demo",
-      organizer: "Rafi Demo",
-      guardian: "Mira Demo",
-    };
-    const base =
-      sampleRole === "participant" && sampleAge < 18
-        ? "tuli.demo"
-        : names[sampleRole].toLowerCase().replace(" ", ".");
-    let email = `${base}@example.invalid`;
+
+  function chooseSample(sampleAge: number, sampleRole: RegistrationRole) {
+    const form = new FormData();
+    const name =
+      sampleAge < 18
+        ? "Tuli Demo"
+        : {
+            participant: "Nila Demo",
+            organizer: "Rafi Demo",
+            guardian: "Mira Demo",
+          }[sampleRole];
+    const localPart = name.toLowerCase().replace(" ", ".");
+    let email = `${localPart}@example.invalid`;
     for (
       let suffix = 2;
-      accounts.some((person) => person.email === email);
+      accounts.some((account) => account.email === email);
       suffix++
     )
-      email = `${base}${suffix}@example.invalid`;
+      email = `${localPart}${suffix}@example.invalid`;
     for (const [key, value] of Object.entries({
-      name: names[sampleRole],
-      email,
+      name,
+      email: retryEmail || email,
       phone: "01XXX-000-401",
-      guardianEmail: knownGuardian?.email ?? "",
+      guardianEmail,
       organization: "Riverside Demo Arts",
       organizationType: "academy",
       areaServed: "Aftabnagar",
     }))
-      sampleData.set(key, value);
-    setDraft(sampleData);
-    setError("");
+      form.set(key, value);
+    changeBirthday(demoBirthday(sampleAge));
+    setRole(sampleRole);
+    setSample(form);
+    setSampleVersion((version) => version + 1);
   }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (step === 0) {
-      if (age === null)
-        return setError(
-          "Enter a valid date of birth that is today or earlier.",
-        );
-      if (childDob && age < 18)
-        return setError("A guardian must be at least 18 years old.");
-    }
-    if (step < 3) {
-      go(step + 1);
+    if (!eligible) return;
+    const form = new FormData(event.currentTarget);
+    if (form.get("password") !== form.get("confirmPassword")) {
+      setError("Passwords do not match.");
+      event.currentTarget
+        .querySelector<HTMLInputElement>('[name="confirmPassword"]')
+        ?.focus();
       return;
     }
-
-    const form = new FormData(event.currentTarget);
-    form.set("dateOfBirth", dob);
-    form.set("role", effectiveRole);
+    form.set("role", chosenRole);
     if (
-      retry &&
+      retryEmail &&
       field(form, "email").trim().toLowerCase() ===
-        state.retryEmail.trim().toLowerCase()
+        retryEmail.trim().toLowerCase()
     )
       form.set("retry", "true");
     const result = register(form);
-    form.delete("password");
-    setDraft(form);
     if (!result.account) return setError(result.error);
     setConfirmation({
       email: result.account.email ?? "",
@@ -246,220 +199,173 @@ function RegistrationForm() {
         ? field(form, "guardianEmail")
         : undefined,
     });
-    go(4);
   }
 
-  const headingText =
-    step === 0
-      ? childDob
-        ? "Enter the guardian’s date of birth"
-        : "When were you born?"
-      : step === 1
-        ? "Your age group"
-        : step === 2
-          ? bracket === "Child"
-            ? "Continue with a guardian"
-            : "Choose your account type"
-          : step === 3
-            ? "Enter fictional account details"
-            : confirmation?.guardianEmail
-              ? "Pending Guardian Approval"
-              : "Demo account created";
+  if (confirmation)
+    return (
+      <Card className="workflow-panel account-panel">
+        <h2 ref={confirmationHeading} tabIndex={-1}>
+          {confirmation.guardianEmail
+            ? "Pending Guardian Approval"
+            : "Account created"}
+        </h2>
+        <p>
+          {confirmation.guardianEmail
+            ? "Your account stays inactive until your guardian approves the request in their dashboard. No email was sent."
+            : chosenRole === "guardian"
+              ? "Sign in to add and manage child profiles."
+              : "Sign in to start using your account."}
+        </p>
+        <div className="workflow-actions">
+          {confirmation.guardianEmail && (
+            <Button asChild>
+              <Link
+                to="/login"
+                state={{
+                  guardianOnly: true,
+                  email: confirmation.guardianEmail,
+                  review: true,
+                }}
+              >
+                Open guardian sign-in
+              </Link>
+            </Button>
+          )}
+          <Button
+            variant={confirmation.guardianEmail ? "outline" : "default"}
+            asChild
+          >
+            <Link
+              to="/login"
+              state={{
+                email: confirmation.email,
+                guardianOnly: chosenRole === "guardian",
+              }}
+            >
+              {chosenRole === "guardian"
+                ? "Sign in to add a child profile"
+                : "Sign In"}
+            </Link>
+          </Button>
+        </div>
+      </Card>
+    );
 
   return (
-    <Card className="workflow-panel account-panel registration-panel">
-      <ol className="registration-progress" aria-label="Registration progress">
-        {steps.map(([label, compact], index) => (
-          <li
-            key={label}
-            aria-current={index === step ? "step" : undefined}
-            data-done={index < step}
-            aria-label={`Step ${index + 1}, ${label}`}
-          >
-            <span>{index + 1}</span>
-            <span className="registration-step-full" aria-hidden="true">
-              {label}
-            </span>
-            <span className="registration-step-compact" aria-hidden="true">
-              {compact}
-            </span>
-          </li>
-        ))}
-      </ol>
+    <Card className="workflow-panel account-panel">
       <form className="workflow-form registration-form" onSubmit={submit}>
-        <h2 ref={heading} tabIndex={-1}>
-          {headingText}
-        </h2>
-        {step === 0 && (
-          <>
-            <p>
-              {childDob
-                ? "Use the fictional adult guardian’s birthday."
-                : "Your birthday determines which account options you can use."}
+        <div className="workflow-fields" key={sampleVersion}>
+          <label>
+            Full name
+            <Input
+              name="name"
+              required
+              maxLength={100}
+              placeholder="Enter a fictional full name"
+              defaultValue={sample ? field(sample, "name") : undefined}
+              disabled={!eligible}
+            />
+          </label>
+          <label>
+            Date of birth
+            <Input
+              name="dateOfBirth"
+              type="date"
+              value={dob}
+              required
+              max={todayInDhaka()}
+              onChange={(event) => changeBirthday(event.target.value)}
+              aria-describedby="registration-age"
+            />
+          </label>
+          <div
+            id="registration-age"
+            className="workflow-wide"
+            aria-live="polite"
+          >
+            <p className="registration-age">
+              {bracket
+                ? `Age ${age} · ${bracket}`
+                : "Enter your date of birth to see your account options."}
             </p>
-            <label>
-              Date of birth
-              <Input
-                name="dateOfBirth"
-                type="date"
-                required
-                max={todayInDhaka()}
-                value={dob}
-                onChange={(event) => {
-                  setDob(event.target.value);
-                  setError("");
-                }}
-                onInvalid={(event) => {
-                  event.preventDefault();
-                  setError(
-                    "Enter a valid date of birth that is today or earlier.",
-                  );
-                }}
-              />
-            </label>
-            <div className="registration-samples">
-              <p>Fill with fictional demo information</p>
-              <div className="workflow-actions">
-                {examples
-                  .filter(
-                    ([, , exampleRole]) =>
-                      !childDob || exampleRole === "guardian",
-                  )
-                  .map(([label, sampleAge, sampleRole]) => (
-                    <Button
-                      key={label}
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => sample(sampleAge, sampleRole)}
-                    >
-                      {label}
-                    </Button>
-                  ))}
-              </div>
+            {guardianOnly && !eligible && (
+              <p>A guardian must be at least 18 years old.</p>
+            )}
+            {!guardianOnly && bracket === "Child" && <p>{childMessage}</p>}
+            {!guardianOnly && bracket === "Teen" && <p>{teenMessage}</p>}
+            {eligible && bracket === "Adult" && (
+              <p>You can create an account without guardian approval.</p>
+            )}
+          </div>
+          {bracket === "Child" && !guardianOnly && (
+            <div className="workflow-actions workflow-wide">
+              <Button asChild>
+                <Link to="/register?guardian=1">Create a guardian account</Link>
+              </Button>
+              <Button
+                className="registration-guardian-link"
+                variant="outline"
+                asChild
+              >
+                <Link to="/login" state={{ guardianOnly: true }}>
+                  Sign in to an existing guardian account
+                </Link>
+              </Button>
             </div>
-          </>
-        )}
-        {step <= 2 && bracket && (
-          <p role="status" className="registration-age">
-            Age {age} · {bracket}
-          </p>
-        )}
-        {step === 1 && (
-          <p>
-            {bracket === "Child"
-              ? childMessage
-              : bracket === "Teen"
-                ? teenMessage
-                : "Adults can create a participant, organizer or guardian account."}
-          </p>
-        )}
-        {step === 2 &&
-          (bracket === "Child" ? (
+          )}
+          {eligible && (
             <>
-              <p>{childMessage}</p>
-              <div className="workflow-actions">
-                <Button
-                  type="button"
-                  onClick={() => {
-                    setChildDob(dob);
-                    setDob("");
-                    setRole("guardian");
-                    setDraft(new FormData());
-                    go(0);
-                  }}
+              <div className="workflow-select">
+                <label htmlFor="account-type">Account type</label>
+                <select
+                  id="account-type"
+                  value={chosenRole}
+                  onChange={(event) =>
+                    setRole(event.target.value as RegistrationRole)
+                  }
                 >
-                  Create a guardian account
-                </Button>
-                <Button
-                  className="registration-guardian-link"
-                  variant="outline"
-                  asChild
-                >
-                  <Link to="/login" state={{ guardianOnly: true }}>
-                    Sign in to an existing guardian account
-                  </Link>
-                </Button>
+                  {guardianOnly ? (
+                    <option value="guardian">Guardian</option>
+                  ) : bracket === "Teen" ? (
+                    <option value="participant">Teen Participant</option>
+                  ) : (
+                    <>
+                      <option value="participant">Adult Participant</option>
+                      <option value="organizer">Organizer</option>
+                      <option value="guardian">Guardian</option>
+                    </>
+                  )}
+                </select>
               </div>
-            </>
-          ) : (
-            <>
-              {bracket === "Teen" && <p>{teenMessage}</p>}
-              <fieldset className="registration-roles">
-                <legend className="sr-only">Account type</legend>
-                {(Object.keys(accountTypes) as RegistrationRole[])
-                  .filter((type) =>
-                    bracket === "Teen"
-                      ? type === "participant"
-                      : childDob
-                        ? type === "guardian"
-                        : true,
-                  )
-                  .map((type) => {
-                    const { Icon, title, description } = accountTypes[type];
-                    return (
-                      <label className="registration-role" key={type}>
-                        <input
-                          type="radio"
-                          name="accountType"
-                          value={type}
-                          checked={effectiveRole === type}
-                          onChange={() => setRole(type)}
-                        />
-                        <Icon aria-hidden="true" size={20} />
-                        <span>
-                          <strong>{title}</strong>
-                          <small>{description}</small>
-                        </span>
-                      </label>
-                    );
-                  })}
-              </fieldset>
-            </>
-          ))}
-        {step === 3 && (
-          <>
-            <p>
-              {ageBracket(age ?? 0)} · {accountTypes[effectiveRole].title}
-              {bracket === "Teen" ? " · Guardian permission required" : ""}
-            </p>
-            <div className="workflow-fields" key={effectiveRole}>
               <label>
-                Fictional name
-                <Input
-                  name="name"
-                  required
-                  maxLength={100}
-                  defaultValue={field(draft, "name")}
-                />
-              </label>
-              <label>
-                Email
+                Email address
                 <Input
                   name="email"
                   type="email"
                   required
                   placeholder="name@example.invalid"
-                  defaultValue={field(draft, "email")}
+                  defaultValue={sample ? field(sample, "email") : retryEmail}
                 />
               </label>
               {bracket === "Teen" ? (
-                <label>
+                <label className="workflow-wide">
                   Guardian email
                   <Input
                     name="guardianEmail"
                     type="email"
                     required
                     placeholder={guardianEmail}
-                    defaultValue={field(draft, "guardianEmail")}
+                    defaultValue={
+                      sample ? field(sample, "guardianEmail") : undefined
+                    }
                   />
                   <small>
                     Use an existing fictional guardian account in this browser.
                     No email is sent.
                   </small>
                 </label>
-              ) : effectiveRole === "organizer" ? (
-                <OrganizationFields draft={draft} />
+              ) : chosenRole === "organizer" ? (
+                <OrganizationFields draft={sample} />
               ) : (
                 <label>
                   Fictional phone
@@ -468,121 +374,73 @@ function RegistrationForm() {
                     required
                     maxLength={32}
                     placeholder="01XXX-000-401"
-                    defaultValue={field(draft, "phone")}
+                    defaultValue={sample ? field(sample, "phone") : undefined}
                   />
                 </label>
               )}
               <label>
-                Demo password
+                Password
                 <Input
                   name="password"
                   type="password"
                   required
                   minLength={8}
-                  defaultValue={demoPassword}
                   autoComplete="off"
+                  defaultValue={sample ? demoPassword : undefined}
                 />
               </label>
-            </div>
-          </>
-        )}
-        {step === 4 && confirmation && (
-          <>
-            {confirmation.guardianEmail ? (
-              <>
-                <p>
-                  <Clock3 size={20} aria-hidden="true" /> Your request is in the
-                  guardian’s dashboard. Your account stays inactive until they
-                  approve it.
-                </p>
-                <p>
-                  Use the guardian’s own demo sign-in to review the request. No
-                  email was sent.
-                </p>
-              </>
-            ) : (
-              <p>
-                <CheckCircle2 size={20} aria-hidden="true" />{" "}
-                {effectiveRole === "guardian"
-                  ? "Sign in to add and manage child profiles."
-                  : "Sign in to open your demo workspace."}
-              </p>
-            )}
-            <div className="workflow-actions">
-              {confirmation.guardianEmail && (
-                <Button asChild>
-                  <Link
-                    to="/login"
-                    state={{
-                      guardianOnly: true,
-                      email: confirmation.guardianEmail,
-                      review: true,
-                    }}
-                  >
-                    Open demo guardian sign-in
-                  </Link>
-                </Button>
-              )}
-              <Button
-                variant={confirmation.guardianEmail ? "outline" : "default"}
-                asChild
-              >
-                <Link
-                  to="/login"
-                  state={{
-                    email: confirmation.email,
-                    guardianOnly: effectiveRole === "guardian",
-                  }}
-                >
-                  {effectiveRole === "guardian"
-                    ? "Sign in to add a child profile"
-                    : "Go to demo login"}
-                </Link>
-              </Button>
-            </div>
-          </>
-        )}
+              <label>
+                Confirm password
+                <Input
+                  name="confirmPassword"
+                  type="password"
+                  required
+                  minLength={8}
+                  autoComplete="off"
+                  defaultValue={sample ? demoPassword : undefined}
+                />
+              </label>
+            </>
+          )}
+        </div>
         {error && (
-          <p className="filter-error" role="alert">
+          <p role="alert" className="filter-error">
             {error}
           </p>
         )}
-        {step < 4 && (
-          <div className="workflow-actions registration-navigation">
-            {(step > 0 || childDob) && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={(event) => {
-                  if (step === 3 && event.currentTarget.form) {
-                    const form = new FormData(event.currentTarget.form);
-                    form.delete("password");
-                    setDraft(form);
-                  }
-                  if (step) go(step - 1);
-                  else {
-                    setDob(childDob);
-                    setChildDob("");
-                    go(2);
-                  }
-                }}
-              >
-                <ArrowLeft /> Back
-              </Button>
-            )}
-            {!(bracket === "Child" && step === 2) && (
-              <Button type="submit">
-                {step === 3
-                  ? bracket === "Teen"
-                    ? "Request guardian approval"
-                    : "Create demo account"
-                  : "Continue"}{" "}
-                <ArrowRight />
-              </Button>
-            )}
+        <div className="workflow-actions">
+          <Button type="submit" disabled={!eligible}>
+            Create Account
+          </Button>
+        </div>
+        <details className="workflow-details account-examples">
+          <summary>Try a fictional example</summary>
+          <div className="workflow-actions">
+            {examples
+              .filter(
+                ([, , exampleRole]) =>
+                  !guardianOnly || exampleRole === "guardian",
+              )
+              .map(([label, sampleAge, sampleRole]) => (
+                <Button
+                  key={label}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => chooseSample(sampleAge, sampleRole)}
+                >
+                  {label}
+                </Button>
+              ))}
           </div>
-        )}
+        </details>
       </form>
+      <p>
+        Already have an account?{" "}
+        <Link className="text-link" to="/login">
+          Sign In
+        </Link>
+      </p>
     </Card>
   );
 }
@@ -677,6 +535,32 @@ function LoginForm() {
             </p>
           )}
           <div className="workflow-fields">
+            <label>
+              Email address
+              <Input
+                name="email"
+                type="email"
+                required
+                value={email}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  setError("");
+                  setCanRetry(false);
+                }}
+              />
+            </label>
+            <label>
+              Password
+              <Input
+                name="password"
+                type="password"
+                required
+                autoComplete="off"
+              />
+            </label>
+          </div>
+          <details className="workflow-details account-examples">
+            <summary>Use a demo account</summary>
             <div className="workflow-select">
               <label htmlFor="login-example">Fictional accounts</label>
               <select
@@ -688,6 +572,12 @@ function LoginForm() {
                 }
                 onChange={(event) => {
                   setEmail(event.target.value);
+                  const password =
+                    event.currentTarget.form?.querySelector<HTMLInputElement>(
+                      'input[name="password"]',
+                    );
+                  if (password)
+                    password.value = event.target.value ? demoPassword : "";
                   setError("");
                   setCanRetry(false);
                 }}
@@ -706,38 +596,14 @@ function LoginForm() {
                   ))}
               </select>
             </div>
-            <label>
-              Email
-              <Input
-                name="email"
-                type="email"
-                required
-                value={email}
-                onChange={(event) => {
-                  setEmail(event.target.value);
-                  setError("");
-                  setCanRetry(false);
-                }}
-              />
-            </label>
-            <label>
-              Demo password
-              <Input
-                name="password"
-                type="password"
-                required
-                defaultValue={demoPassword}
-                autoComplete="off"
-              />
-            </label>
-          </div>
+          </details>
           {error && (
             <p className="filter-error" role="alert">
               {error}
             </p>
           )}
           <div className="workflow-actions">
-            <Button type="submit">Log in</Button>
+            <Button type="submit">Sign In</Button>
             {canRetry ? (
               <Link
                 className="text-link"
@@ -746,12 +612,17 @@ function LoginForm() {
               >
                 Request guardian approval again
               </Link>
-            ) : (
-              <Link className="text-link" to="/register">
-                Create an account
-              </Link>
-            )}
+            ) : null}
           </div>
+          <p>
+            Don’t have an account?{" "}
+            <Link
+              className="text-link"
+              to={guardianOnly ? "/register?guardian=1" : "/register"}
+            >
+              Sign Up
+            </Link>
+          </p>
         </form>
       )}
     </Card>
@@ -764,33 +635,38 @@ export function AccountsPage({
   registration?: boolean;
 }) {
   const { demoVersion } = useDemo();
+  const { search } = useLocation();
+  const params = new URLSearchParams(search);
+  const signingUp = registration || params.get("mode") === "signup";
+  const guardianOnly = params.get("guardian") === "1";
   return (
-    <div className="site-container page-content">
+    <div className="site-container page-content auth-page">
       <PageHeading
-        title={registration ? "Create a demo account" : "Demo login"}
+        title={
+          signingUp
+            ? guardianOnly
+              ? "Create a guardian account"
+              : "Sign Up"
+            : "Sign In"
+        }
         description={
-          registration
-            ? "Start with a fictional birthday to see the right account options."
-            : "Sign in to your fictional Active Dhaka account."
+          signingUp
+            ? "Your date of birth determines which account you can create."
+            : "Sign in to your Active Dhaka account."
         }
       />
-      <DemoNote>
-        Authentication and guardian verification are simulated. Use fictional
-        details and the public demo password {demoPassword}. Leave real
-        passwords and children’s details out of the demo.
-      </DemoNote>
-      {registration ? (
-        <RegistrationForm key={demoVersion} />
+      {signingUp ? (
+        <RegistrationForm
+          key={`${demoVersion}:${guardianOnly}`}
+          guardianOnly={guardianOnly}
+        />
       ) : (
         <LoginForm key={demoVersion} />
       )}
-      {registration && (
-        <p className="account-footer">
-          <Link className="text-link" to="/login">
-            Already have a demo account? Sign in
-          </Link>
-        </p>
-      )}
+      <DemoNote>
+        Simulated authentication. Use fictional details and the public demo
+        password <strong>{demoPassword}</strong>.
+      </DemoNote>
     </div>
   );
 }
