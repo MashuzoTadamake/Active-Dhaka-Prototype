@@ -1,14 +1,17 @@
 # Active Dhaka prototype limitations
 
-| Area | What the demo does | What a real service needs |
+Active Dhaka is a frontend-only academic demo. Use fictional people, phone placeholders, reserved example email addresses, and nonpersonal images. The public demo password is shared. The app never needs a real password or information about a real child.
+
+| Area | What the prototype demonstrates | What production would need |
 | --- | --- | --- |
-| Accounts and roles | Switches between fixed, fictional profiles and workspaces. Every workspace is open to the presentation audience. | Accounts, authentication, server-enforced role and ownership checks, and account recovery. |
-| Guardians and eligibility | Shows fictional linked children, compares ages with listing rules, and displays accompaniment requirements. | Verified guardian relationships, an appropriate consent workflow, and server-side enforcement. |
-| Submissions and moderation | Stores edits, pending submissions, approvals, and rejection reasons in the browser. | A durable database, moderation permissions, audit history, and conflict handling. |
-| Interest and privacy | Shows fictional fields based on the selected age and adult sharing preference. | Server-side data minimization and access rules, appropriate consent and retention policies, and privacy review. The demo rules make no compliance claim. |
-| Registration and availability | Shows sample fees, capacity, dates, deadlines, and a registration preview. Marking interest does not reserve a seat. | A real registration system, live capacity, booking confirmation, and any organizer communications. |
-| Listing verification and maps | Uses fictional venues and verification labels, local illustrative photos, and links to a real neighborhood where available. | Verified organizers, validated venue information, and accurate directions. |
+| Accounts and sessions | Fictional registration, date-of-birth rules, fixed account roles, seven-day idle sessions, logout and suspension. | Secure password handling, verification, session management and server-side authorization on every request. |
+| Guardian profiles and participation | A guardian manages separate fictional child profiles and expresses or withdraws interest for a child. | Verified guardian relationships, a consent process, and server-side access enforcement. |
+| Organizer and listing controls | Owner-only management in the UI, moderation, publication, closing, deactivation and account suspension. | Server-enforced ownership, durable moderation records and reliable publication across devices. |
+| Contact visibility | Child first name and age with guardian contact, teen first name and age, and adult name, phone, and email. | Server-side field filtering, secure storage and data handling, retention policies, and legal review. The proposed rules make no claim of legal compliance. |
+| Cover images | JPEG and PNG images up to 2 MB are stored in browser IndexedDB. | Server-side content checks, access controls and durable image storage. |
+| Statistics and audit history | Counts and audit events reflect the current browser’s data. | A shared database, integrity checks, reliable analytics and an audit log with server-controlled actor and time. WBS criterion 6.3(d) requires matching database totals in production. |
+| Participation | Interest and Contacted are local records. | Real registration, seat allocation or communication if added later. This demo sends no messages and performs no bookings or payments. |
 
-Browser storage is local to this site and browser profile. It persists across refreshes when enabled, but it does not sync across users, browsers, or devices. Open tabs can hold separate snapshots until refreshed. Clearing site data or confirming **Reset Demo Data** restores the original examples. Browser settings can block storage, in which case changes last only for the open visit.
+The seeded schedules use fixed fictional dates. An expired sample drops out of the age-matched feed. Use a future schedule when creating a listing for a later presentation.
 
-Use only imaginary information in forms. No real contact, consent, registration, payment, ticket, or message is created. Public routes and browser-stored data are visible to someone with access to the device or developer tools.
+localStorage and IndexedDB are available only in the same browser profile and site origin. They do not sync across users, devices, browser profiles, or deployment domains. People with access to the browser’s developer tools can inspect or change the stored demo data. Clearing site data, using private browsing, or blocking storage can limit persistence.

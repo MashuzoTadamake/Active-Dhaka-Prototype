@@ -1,736 +1,648 @@
-// Optional browser check using an installed playwright-core and Chromium executable.
+const assert = require("node:assert/strict");
 const { chromium } = require(
   process.env.PLAYWRIGHT_MODULE || "playwright-core",
 );
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const origin = process.env.BASE_URL || "http://127.0.0.1:5173";
-const out = path.resolve(".impeccable/review/prompt4");
-fs.mkdirSync(out, { recursive: true });
+const origin = process.env.BASE_URL || "http://127.0.0.1:4173";
+const password = "ActiveDemo2026";
+const addresses = {
+  admin: "admin@example.invalid",
+  organizer: "workshop@example.invalid",
+  other: "organizer-o5@example.invalid",
+  guardian: "family@example.invalid",
+  teen: "nabil.teen@example.invalid",
+  adult: "ariyan.adult@example.invalid",
+};
+const title = "Fictional Riverside Printmaking Workshop";
+const noSeats = "Fictional Full Printmaking Workshop";
+const expired = "Fictional Past Deadline Printmaking Workshop";
+const png = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==",
+  "base64",
+);
+// Browser-generated PNG supplies a decodable test file across Chromium versions.
+const browserDate = new Date("2026-12-09T10:00:00+06:00");
+const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
 
 (async () => {
+  const { activities } = await import("../src/data/demo.ts");
   const browser = await chromium.launch({
     executablePath: process.env.BROWSER_BIN,
     headless: true,
   });
-  const report = { layouts: [], interactions: [] };
-  const errors = [];
   try {
-    const context = await browser.newContext();
-    await context.route("**/*", (route) =>
-      new URL(route.request().url()).origin === origin
-        ? route.continue()
-        : route.abort(),
-    );
-    const page = await context.newPage();
-    page.on("pageerror", (e) => errors.push(e.message));
-    const visit = async (route) => {
-      await page.goto(origin + route);
-      await page.locator("main h1,main h2").first().waitFor();
+    const page = await browser.newPage({
+      viewport: { width: 1440, height: 900 },
+    });
+    await page.clock.setFixedTime(browserDate);
+    page.setDefaultTimeout(6000);
+    const exceptions = [];
+    page.on("pageerror", (error) => exceptions.push(error.message));
+    const visit = async (path) => {
+      assert.ok((await page.goto(origin + path)).ok(), path);
+      await page.locator("main :is(h1,h2)").first().waitFor();
     };
-    const choose = async (identity) => {
-      await page
-        .getByLabel("Demo profile", { exact: true })
-        .selectOption(identity);
-      await page.waitForFunction(
-        (value) => document.querySelector("#demo-identity")?.value === value,
-        identity,
+    const text = (value, scope = page.locator("main")) =>
+      scope
+        .getByText(value, { exact: typeof value === "string" })
+        .first()
+        .waitFor();
+    const visible = (locator) => locator.first().waitFor({ state: "visible" });
+    const absent = (locator) => locator.first().waitFor({ state: "hidden" });
+    const confirm = async (locator) => {
+      page.once("dialog", (dialog) => dialog.accept());
+      await locator.click();
+    };
+    const logout = async () => {
+      await visit("/login");
+      const button = page.getByRole("button", { name: "Log out", exact: true });
+      if (await button.isVisible()) await button.click();
+    };
+    const login = async (email, valid = true, secret = password) => {
+      await logout();
+      await page.getByLabel("Email", { exact: true }).fill(email);
+      await page.getByLabel("Demo password").fill(secret);
+      await page.getByRole("button", { name: "Log in", exact: true }).click();
+      if (valid) await page.waitForURL(origin + "/");
+      else await text("Unable to log in with those demo credentials.");
+    };
+    const registration = async ({
+      name,
+      email,
+      role = "participant",
+      age,
+      secret = password,
+      expected,
+    }) => {
+      await visit("/register");
+      await page.getByLabel("Fictional name").fill(name);
+      await page.getByLabel("Date of birth").fill(dob(age));
+      await text(
+        new RegExp(
+          `Age ${age} · ${age < 13 ? "Child" : age < 18 ? "Teen" : "Adult"}`,
+        ),
       );
-    };
-    const count = async (expected) =>
-      page.waitForFunction(
-        (n) => document.querySelectorAll(".activity-card").length === n,
-        expected,
-      );
-    const capture = async (name) => {
-      await page.evaluate(async () => {
-        for (const img of document.images) img.loading = "eager";
-        await Promise.all(
-          [...document.images].map((img) => img.decode().catch(() => {})),
-        );
-        await document.fonts.ready;
-        window.scrollTo({ top: 0, behavior: "instant" });
-      });
-      await page.screenshot({
-        path: path.join(out, name + ".png"),
-        fullPage: true,
-        animations: "disabled",
-      });
-    };
-    const expected = { child: 3, teen: 8, adult: 9, guardian: 3 };
-    for (const width of process.env.SKIP_LAYOUTS === "1"
-      ? []
-      : [1440, 390, 320, 768]) {
-      await page.setViewportSize({ width, height: 960 });
-      for (const identity of ["child", "teen", "adult", "guardian"]) {
-        await visit("/explore");
-        await choose(identity);
-        await count(expected[identity]);
-        for (const route of [
-          "/",
-          "/explore",
-          "/activities/weekend-basketball",
-          "/profile",
-          "/my-activities",
-        ]) {
-          await visit(route);
-          await page.evaluate(async () => {
-            for (const img of document.images) img.loading = "eager";
-            await Promise.all(
-              [...document.images].map((img) => img.decode().catch(() => {})),
-            );
-            await document.fonts.ready;
-          });
-          const state = await page.evaluate(() => ({
-            scrollWidth: document.documentElement.scrollWidth,
-            brokenImages: [...document.images]
-              .filter((img) => !img.naturalWidth)
-              .map((img) => img.src),
-            unlabeledFields: [
-              ...document.querySelectorAll("input,select"),
-            ].filter((f) => !f.labels?.length && !f.getAttribute("aria-label"))
-              .length,
-            unnamedButtons: [...document.querySelectorAll("button")].filter(
-              (b) => !b.textContent.trim() && !b.getAttribute("aria-label"),
-            ).length,
-          }));
-          assert.ok(
-            state.scrollWidth <= width,
-            `${identity} ${route} overflows at ${width}: ${state.scrollWidth}`,
-          );
-          assert.deepEqual(state.brokenImages, []);
-          assert.equal(state.unlabeledFields, 0);
-          assert.equal(state.unnamedButtons, 0);
-          report.layouts.push({ width, identity, route, ...state });
-          if (
-            [1440, 390].includes(width) &&
-            ["/profile", "/explore"].includes(route)
-          )
-            await capture(`${width}-${identity}-${route.slice(1)}`);
-        }
+      await page.getByLabel("Account type").selectOption(role);
+      if (role === "organizer") {
+        await page
+          .getByLabel("Organization name")
+          .fill("Riverside Demo Studio");
+        await page.getByLabel("Organization type").selectOption("academy");
+        await page.getByLabel("Area served").fill("Aftabnagar");
       }
-    }
-    report.interactions.push(
-      process.env.SKIP_LAYOUTS === "1"
-        ? "layout matrix skipped; previously validated 80 cases, unchanged UI"
-        : "all four identities across 80 desktop/tablet/mobile route layouts",
-    );
-    await page.setViewportSize({ width: 1440, height: 960 });
-    await visit("/explore");
-    await choose("child");
-    await count(3);
-    await page.getByLabel("Show all ages for comparison").click();
-    await count(12);
-    const basketball = page.locator(".activity-card").filter({
-      has: page.getByRole("heading", {
-        name: "Weekend basketball club",
+      const phone = page.getByLabel(/Fictional (contact )?phone/);
+      if (await phone.count()) await phone.fill("01XXX-000-401");
+      await page.getByLabel("Email", { exact: true }).fill(email);
+      await page.getByLabel("Demo password").fill(secret);
+      await page.getByRole("button", { name: "Create demo account" }).click();
+      if (secret.length < 8)
+        assert.equal(
+          await page
+            .getByLabel("Demo password")
+            .evaluate((input) => input.validity.tooShort),
+          true,
+        );
+      else await text(expected || /Demo account created/);
+    };
+    const panel = (name) =>
+      page
+        .locator(".workflow-panel")
+        .filter({ has: page.getByRole("heading", { name, exact: true }) })
+        .last();
+    const submit = page.getByRole("button", {
+      name: "Submit for review",
+      exact: true,
+    });
+    const details = (href) => visit(href);
+    const pendingCard = (name) => panel(name);
+    const approve = async (name) => {
+      const card = pendingCard(name);
+      await card.getByText("Review listing details").click();
+      await card.getByRole("button", { name: "Approve and publish" }).click();
+      await text(`${name} was published.`);
+    };
+    const createListing = async (
+      name,
+      seats,
+      cost,
+      withImage = false,
+      deadline = "2027-01-01T09:00",
+    ) => {
+      await page
+        .getByRole("button", { name: "Create activity", exact: true })
+        .click();
+      const form = page.locator("form").filter({
+        has: page.getByRole("heading", {
+          name: "Create activity",
+          exact: true,
+        }),
+      });
+      await form.getByLabel("Title").fill(name);
+      await form.getByLabel("Activity type").selectOption("arts");
+      await form
+        .getByLabel("Description")
+        .fill("Explore linocut patterns with a fictional studio.");
+      await form.getByLabel("Dhaka area").fill("Aftabnagar");
+      await form.getByLabel("Venue").fill("Fictional Riverside Studio");
+      await form.getByLabel("Starts at").fill("2027-02-03T10:00");
+      await form.getByLabel("Ends at").fill("2027-02-03T11:30");
+      await form.getByLabel("Registration deadline").fill(deadline);
+      await form.getByLabel("Minimum age").fill("8");
+      await form.getByLabel("Maximum age").fill("30");
+      await form.getByLabel("Available seats (optional)").fill(String(seats));
+      await form.getByLabel("Cost type").selectOption(cost);
+      if (cost === "Paid") await form.getByLabel("Amount (BDT)").fill("150");
+      if (withImage) {
+        assert.equal(
+          await form
+            .getByRole("img", { name: "Cover preview" })
+            .getAttribute("src"),
+          "/images/workshop.jpg",
+        );
+        const file = form.locator('input[type="file"]');
+        await file.setInputFiles({
+          name: "bad.gif",
+          mimeType: "image/gif",
+          buffer: png,
+        });
+        await text("Choose a JPEG or PNG image.", form);
+        await file.setInputFiles({
+          name: "big.png",
+          mimeType: "image/png",
+          buffer: Buffer.alloc(2 * 1024 * 1024 + 1),
+        });
+        await text("Choose a nonempty image up to 2 MB.", form);
+        const data = await page.evaluate(
+          () =>
+            document
+              .createElement("canvas")
+              .toDataURL("image/png")
+              .split(",")[1],
+        );
+        await file.setInputFiles({
+          name: "cover.png",
+          mimeType: "image/png",
+          buffer: Buffer.from(data, "base64"),
+        });
+        const preview = form.getByRole("img", { name: "Cover preview" });
+        await preview.waitFor();
+        assert.match(await preview.getAttribute("src"), /^blob:/);
+        await form.getByLabel("Maximum age").fill("7");
+        await submit.click();
+        await text(/maximum at least as high/, form);
+        await form.getByLabel("Maximum age").fill("30");
+        await form.getByLabel("Registration deadline").fill("2026-12-01T09:00");
+        await submit.click();
+        await text("Registration deadline cannot be before today.", form);
+        await form.getByLabel("Registration deadline").fill(deadline);
+      }
+      await submit.click();
+      await text(`${name} is pending review.`);
+      const card = panel(name);
+      await text("Pending", card);
+      return await card
+        .getByRole("link", { name, exact: true })
+        .getAttribute("href");
+    };
+
+    await visit("/");
+    await text("Enter your guest age above to see activities that fit.");
+    await page.getByLabel("Guest age").fill("10");
+    await visible(page.locator(".featured-section .activity-card"));
+    await page.reload();
+    assert.equal(await page.getByLabel("Guest age").inputValue(), "");
+    await visit("/admin");
+    await text(/Log in as the demo administrator/);
+    await registration({
+      name: "Fictional Child",
+      email: "minor@example.invalid",
+      age: 10,
+      expected: /Children under 13 need a guardian/,
+    });
+    await registration({
+      name: "Fictional Teen",
+      email: "teen02@example.invalid",
+      age: 16,
+    });
+    await registration({
+      name: "Fictional Adult",
+      email: "someone@sample.com",
+      age: 21,
+      expected: /Enter a fictional email/,
+    });
+    await registration({
+      name: "Fictional Adult",
+      email: "short@example.invalid",
+      age: 21,
+      secret: "short",
+    });
+    await registration({
+      name: "Duplicate Adult",
+      email: addresses.adult,
+      age: 21,
+      expected: /already uses that email/,
+    });
+    await registration({
+      name: "New Family",
+      email: addresses.guardian,
+      age: 33,
+      role: "guardian",
+    });
+    await registration({
+      name: "Fictional Teen",
+      email: "youngorg@example.invalid",
+      age: 17,
+      role: "organizer",
+      expected: /must be 18 or older/,
+    });
+    await registration({
+      name: "Rafi Demo Organizer",
+      email: addresses.organizer,
+      age: 24,
+      role: "organizer",
+    });
+    await login(addresses.organizer, false, "incorrect-demo-password");
+    await login(addresses.organizer);
+    await page.reload();
+    await visible(page.getByRole("link", { name: "Demo session" }));
+    await visit("/login");
+    await page
+      .getByRole("button", { name: "Simulate session expiration" })
+      .click();
+    await text(/seven-day inactivity period was simulated/);
+    await login(addresses.organizer);
+    await visit("/organizer");
+    await page.getByText("Edit organizer profile", { exact: true }).click();
+    await page.getByLabel("Organization name").fill("Riverside Demo Arts");
+    await page.getByRole("button", { name: "Save organizer profile" }).click();
+    await text("Organizer profile updated.");
+    await absent(
+      page.getByRole("link", {
+        name: "Neighbourhood picnic & games",
         exact: true,
       }),
-    });
-    await basketball
-      .getByText("Not age-eligible: Riya is 10; the minimum age is 16.", {
-        exact: true,
-      })
-      .waitFor();
-    assert.equal(
-      await basketball
-        .getByRole("button", {
-          name: "Mark interested in Weekend basketball club",
-          exact: true,
-        })
-        .isDisabled(),
-      true,
     );
+    const listing = await createListing(title, 9, "Paid", true);
+    const full = await createListing(noSeats, 0, "Free", false, "");
+    const late = await createListing(
+      expired,
+      3,
+      "Stipend",
+      false,
+      "2026-12-09T08:00",
+    );
+    await details(listing);
+    await visible(page.getByRole("heading", { name: title, exact: true }));
+    await page.waitForFunction(() =>
+      Array.from(document.images).some(
+        (img) => img.src.startsWith("blob:") && img.naturalWidth > 0,
+      ),
+    );
+    await logout();
+    await details(listing);
+    await text("This activity isn’t available.");
+    await login(addresses.other);
+    await details(listing);
+    await text("This activity isn’t available.");
+    await visit("/organizer");
+    await absent(page.getByRole("link", { name: title, exact: true }));
+    await login(addresses.admin);
+    await details(listing);
+    await visible(page.getByRole("heading", { name: title, exact: true }));
+    await visit("/admin");
+    await text(
+      /Riverside Demo Arts · Arts and Music · Submitted/,
+      panel(title),
+    );
+    await approve(noSeats);
+    await approve(expired);
+    const review = pendingCard(title);
+    await review.getByText("Review listing details").click();
+    await review.getByRole("button", { name: "Reject listing" }).click();
+    await text("Enter a reason the organizer can act on.", review);
+    await review
+      .getByLabel("Rejection reason")
+      .fill("Clarify the fictional venue.");
+    await review.getByRole("button", { name: "Reject listing" }).click();
+    await text(`${title} was rejected.`);
+    await login(addresses.organizer);
+    await visit("/organizer");
+    await page.getByLabel("Filter by status").selectOption("rejected");
+    await text(/Clarify the fictional venue\./, panel(title));
+    await absent(page.getByRole("link", { name: noSeats, exact: true }));
+    await panel(title).getByRole("button", { name: "Edit listing" }).click();
+    await page.getByRole("button", { name: "Use default cover" }).click();
+    const replacement = await page.evaluate(
+      () =>
+        document.createElement("canvas").toDataURL("image/jpeg").split(",")[1],
+    );
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "replacement.jpg",
+      mimeType: "image/jpeg",
+      buffer: Buffer.from(replacement, "base64"),
+    });
+    await page.getByRole("button", { name: "Resubmit for review" }).click();
+    await text(`${title} is pending review.`);
+    await page.getByLabel("Filter by status").selectOption("published");
+    await confirm(
+      panel(noSeats).getByRole("button", { name: "Close listing" }),
+    );
+    await confirm(
+      panel(expired).getByRole("button", { name: "Close listing" }),
+    );
+    await page.getByLabel("Filter by status").selectOption("closed");
+    await text("Closed", panel(noSeats));
+    await login(addresses.admin);
+    await visit("/admin");
+    await approve(title);
+    await login(addresses.adult);
+    await visit("/explore?q=LINOCUT");
+    await visible(page.getByRole("link", { name: title, exact: true }));
+    await details(full);
+    await text("Closed");
+    await details(late);
+    await text("Closed");
+    await visit("/explore?q=PrInTmAkInG");
+    await visible(page.getByRole("link", { name: title, exact: true }));
+    await page.getByLabel("Temporary age override").fill("7");
+    await absent(page.getByRole("link", { name: title, exact: true }));
+    await text(/browse by activity type/);
+    await page.reload();
+    assert.equal(
+      await page.getByLabel("Temporary age override").inputValue(),
+      "",
+    );
+    await page
+      .getByRole("button", { name: "Arts and Music", exact: true })
+      .click();
+    await page.getByLabel("Dhaka area").selectOption("Aftabnagar");
+    await page.getByLabel("Activity price").selectOption("paid");
+    await page.getByLabel("Day of the week").selectOption("Wednesday");
+    for (const sort of ["newest", "deadline", "seats"]) {
+      await page.getByLabel("Sort by").selectOption(sort);
+      await visible(page.getByRole("link", { name: title, exact: true }));
+      await text(/1 sample activity in Aftabnagar/);
+    }
+    await page.getByLabel("Activity price").selectOption("stipend");
+    await absent(page.getByRole("link", { name: title, exact: true }));
     await page
       .getByRole("button", { name: "Clear filters", exact: true })
       .click();
-    await count(3);
-    await choose("teen");
-    await count(8);
-    await choose("adult");
-    await count(9);
+    await page.waitForURL(origin + "/explore");
+    await details(listing);
+    await text("90 minutes");
+    await text("Riverside Demo Arts");
+    await text(/01XXX-000-401/);
+    await text(/9 seats available/);
     await page
-      .getByRole("button", { name: "Learning & skills", exact: true })
+      .getByRole("button", { name: `Save ${title}`, exact: true })
       .click();
-    await count(1);
-    await page.getByLabel("Show all ages for comparison").click();
-    await count(3);
-    await page.getByLabel("Dhaka area", { exact: true }).selectOption("Uttara");
-    await count(2);
-    await choose("child");
-    await page.getByLabel("Show all ages for comparison").click();
-    await count(1);
-    await page.getByLabel("Maximum budget (৳)", { exact: true }).fill("500");
-    await count(0);
     await page
-      .getByRole("button", { name: "Clear all filters", exact: true })
+      .getByRole("button", { name: `Mark interested in ${title}` })
       .click();
-    await count(3);
-    await choose("adult");
-    await count(9);
+    await page.reload();
+    await text("1", page.locator(".detail-facts"));
+    await visible(
+      page.getByRole("button", { name: `Remove interest in ${title}` }),
+    );
+    await login(addresses.teen);
+    await details(listing);
     await page
-      .getByLabel("Sort by", { exact: true })
-      .selectOption("price-desc");
-    await page.waitForFunction(() =>
-      document
-        .querySelector(".activity-card h3")
-        ?.textContent.includes("creative studio"),
+      .getByRole("button", { name: `Mark interested in ${title}` })
+      .click();
+    await text("2", page.locator(".detail-facts"));
+    await login(addresses.guardian);
+    await visit("/profile");
+    const addChild = async (name, age) => {
+      await page.getByRole("button", { name: "Add child profile" }).click();
+      await page.getByLabel("Fictional first name").fill(name);
+      await page.getByLabel("Date of birth").fill(dob(age));
+      await page.getByRole("button", { name: "Save child profile" }).click();
+      if (age >= 13) {
+        await text(/child under 13/);
+        await page.getByRole("button", { name: "Cancel", exact: true }).click();
+      } else await text("Child profile saved and selected.");
+    };
+    await addChild("TooOld", 13);
+    await addChild("Fable", 9);
+    await page.getByRole("button", { name: "Edit Fable" }).click();
+    await page.getByLabel("Fictional first name").fill("Fia");
+    await page.getByRole("button", { name: "Save child profile" }).click();
+    await addChild("Kite", 6);
+    await page.getByRole("link", { name: "Active Dhaka home" }).first().click();
+    await absent(page.getByRole("link", { name: title, exact: true }));
+    await page
+      .getByLabel("Exploring for")
+      .selectOption({ label: "Fia · age 9" });
+    await visible(page.getByRole("link", { name: title, exact: true }));
+    await details(listing);
+    await page
+      .getByRole("button", { name: `Save ${title}`, exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: `Mark interested in ${title}` })
+      .click();
+    await text("3", page.locator(".detail-facts"));
+    await visit("/profile");
+    await visible(page.getByRole("heading", { name: "Saved for Fia" }));
+    await visible(page.getByRole("link", { name: title, exact: true }));
+    await page
+      .getByLabel("Exploring for")
+      .selectOption({ label: "Kite · age 6" });
+    await absent(page.getByRole("link", { name: title, exact: true }));
+    await login(addresses.organizer);
+    await visit("/organizer");
+    const owner = panel(title);
+    await owner.getByText("Interest leads (3)").click();
+    const leads = owner.locator("details .workflow-panel");
+    await text("Child first name", leads.filter({ hasText: "Guardian email" }));
+    await text(
+      addresses.guardian,
+      leads.filter({ hasText: "Child first name" }),
     );
+    await text(addresses.adult, leads.filter({ hasText: "Ages 18+" }));
+    await absent(owner.getByText(addresses.teen, { exact: true }));
+    await leads
+      .filter({ hasText: "Guardian email" })
+      .getByRole("button", { name: "Mark Contacted" })
+      .click();
+    await text("Contacted", owner);
     await page.reload();
-    await count(9);
-    assert.equal(
-      await page.getByLabel("Sort by", { exact: true }).inputValue(),
-      "price-desc",
-    );
-    await visit("/explore?from=2027-02-01&to=2027-01-01");
-    await count(0);
-    await page.getByRole("alert").filter({ hasText: "end date" }).waitFor();
-    report.interactions.push(
-      "live age updates, all-ages comparison, ineligible explanation/action, existing filters/sort/URL/empty states",
-    );
-    // Empty v2 records must remain empty and never resurrect the old shared fixture.
-    await page.evaluate(() => {
-      for (const id of ["child-demo", "teen-demo", "user-demo"])
-        localStorage.setItem(
-          "active-dhaka:activities:v2:" + id,
-          JSON.stringify({ savedIds: [], interestedIds: [] }),
-        );
-    });
-    await page.reload();
-    for (const [identity, id, title] of [
-      ["child", "badda-reading", "Stories on a Saturday"],
-      ["teen", "weekend-basketball", "Weekend basketball club"],
-      ["adult", "dhanmondi-photo", "See your city: photo walk"],
+    await panel(title).getByText("Interest leads (3)").click();
+    await text("Contacted", panel(title));
+    await login(addresses.teen);
+    await details(listing);
+    await page
+      .getByRole("button", { name: `Remove interest in ${title}` })
+      .click();
+    await text("2", page.locator(".detail-facts"));
+    await login(addresses.adult);
+    await visit("/profile");
+    await absent(page.getByText("Fia", { exact: true }));
+    await login(addresses.admin);
+    await visit("/admin");
+    for (const heading of [
+      "Platform statistics",
+      "Listings by area",
+      "Listings by activity type",
+      "Users and most popular activity type by age bracket",
+    ])
+      await visible(page.getByRole("heading", { name: heading, exact: true }));
+    for (const [label, count] of [
+      ["Total users", 8],
+      ["Organizers", 6],
+      ["Total listings", 18],
+      ["Interests recorded", 5],
     ]) {
-      await choose(identity);
-      await visit("/activities/" + id);
-      await page
-        .getByRole("button", { name: "Save " + title, exact: true })
-        .click();
-      await page
-        .getByRole("button", {
-          name: "Mark interested in " + title,
-          exact: true,
-        })
-        .click();
-      await page.reload();
+      const statistic = page
+        .locator(".workspace-stats > div")
+        .filter({ has: page.getByText(label, { exact: true }) });
       assert.equal(
-        await page
-          .getByRole("button", {
-            name: "Remove " + title + " from saved activities",
-            exact: true,
-          })
-          .getAttribute("aria-pressed"),
-        "true",
+        (await statistic.locator("strong").textContent())?.trim(),
+        String(count),
+        label,
       );
-      await visit("/my-activities");
-      await count(1);
-      await page.getByRole("heading", { name: title, exact: true }).waitFor();
     }
-    await choose("guardian");
-    await page
-      .getByLabel("Exploring for", { exact: true })
-      .selectOption("child-demo");
-    await visit("/profile");
-    await page
-      .getByRole("heading", { name: "Saved for Riya", exact: true })
-      .waitFor();
-    assert.equal(
-      await page
-        .locator(".activity-card")
-        .filter({
-          has: page.getByRole("heading", {
-            name: "Stories on a Saturday",
-            exact: true,
-          }),
-        })
-        .count(),
-      2,
-    );
-    await page
-      .getByRole("button", { name: "Manage Nabil", exact: true })
-      .click();
-    await page
-      .getByRole("heading", { name: "Saved for Nabil", exact: true })
-      .waitFor();
-    assert.equal(
-      await page
-        .locator(".activity-card")
-        .filter({
-          has: page.getByRole("heading", {
-            name: "Weekend basketball club",
-            exact: true,
-          }),
-        })
-        .count(),
-      2,
-    );
-    await page.reload();
-    assert.equal(
-      await page.getByLabel("Exploring for", { exact: true }).inputValue(),
-      "teen-demo",
-    );
-    await page
-      .getByRole("link", { name: "Explore for Nabil", exact: true })
-      .click();
-    await page.waitForURL("**/explore");
-    await count(8);
-    await choose("child");
-    await visit("/my-activities");
-    await count(1);
-    await page
-      .getByRole("button", {
-        name: "Remove Stories on a Saturday from saved activities",
-        exact: true,
-      })
-      .click();
-    await count(0);
-    await page
-      .getByRole("button", { name: "Interested (1)", exact: true })
-      .click();
-    await count(1);
-    await page
-      .getByRole("button", {
-        name: "Remove interest in Stories on a Saturday",
-        exact: true,
-      })
-      .click();
-    await count(0);
-    await page.reload();
-    await count(0);
-    await choose("adult");
-    await count(1);
-    report.interactions.push(
-      "isolated child/teen/adult collections; guardian shares each linked collection; active child and removals survive refresh",
-    );
-    await visit("/profile");
-    await choose("adult");
-    const sharing = page.getByLabel(
-      "Include my fictional name, email, and phone in organizer previews",
-      { exact: true },
-    );
-    await sharing.uncheck();
-    assert.equal(await page.locator(".organizer-fields").count(), 0);
-    await sharing.check();
-    await page
-      .locator(".organizer-fields")
-      .getByText("ariyan.adult@example.invalid", { exact: true })
-      .waitFor();
-    assert.deepEqual(
-      await page.locator(".organizer-fields dt").allTextContents(),
-      ["Name", "Email", "Phone"],
-    );
-    await page.reload();
-    assert.equal(await sharing.isChecked(), true);
-    await capture("1440-adult-sharing");
-    await choose("teen");
-    assert.deepEqual(
-      await page.locator(".organizer-fields dt").allTextContents(),
-      ["First name", "Age"],
-    );
-    assert.equal(
-      (await page.locator(".organizer-fields").innerText()).includes(
-        "example.invalid",
-      ),
-      false,
-    );
-    await choose("child");
-    assert.deepEqual(
-      await page.locator(".organizer-fields dt").allTextContents(),
+    for (const [label, value, count] of [
       [
-        "Child first name",
-        "Child age",
-        "Guardian name",
-        "Guardian email",
-        "Guardian phone",
+        "Listings by area",
+        "Aftabnagar",
+        activities.filter((item) => item.neighborhood === "Aftabnagar").length +
+          3,
       ],
-    );
-    assert.equal(
-      (await page.locator(".organizer-fields").innerText()).includes(
-        "Riya Rahman",
-      ),
-      false,
-    );
-    await choose("guardian");
-    await page
-      .getByLabel("Exploring for", { exact: true })
-      .selectOption("teen-demo");
-    await page.waitForFunction(
-      () =>
-        document.querySelector(".organizer-fields dt")?.textContent ===
-        "First name",
-    );
-    assert.deepEqual(
-      await page.locator(".organizer-fields dt").allTextContents(),
-      ["First name", "Age"],
-    );
-    await capture("1440-guardian-teen");
-    report.interactions.push(
-      "under-13 guardian contacts, teen first-name/age only, adult sharing opt-in and persistence, guardian teen privacy",
-    );
-    await visit("/activities/weekend-basketball");
-    await choose("adult");
-    await page
-      .getByRole("button", { name: "Preview demo registration", exact: true })
-      .click();
-    await page
-      .getByRole("heading", {
-        name: "This is a preview, not a booking.",
-        exact: true,
-      })
-      .waitFor();
-    await choose("child");
-    assert.equal(
-      await page
-        .getByRole("button", { name: "Preview demo registration", exact: true })
-        .isDisabled(),
-      true,
-    );
-    assert.equal(await page.locator("#registration-preview").count(), 0);
-    await page
-      .getByText("Not age-eligible: Riya is 10; the minimum age is 16.", {
-        exact: true,
-      })
-      .first()
-      .waitFor();
-    await capture("1440-child-ineligible");
-    await page
-      .getByRole("button", {
-        name: "Save Weekend basketball club",
-        exact: true,
-      })
-      .click();
-    assert.equal(
-      await page
-        .getByRole("button", {
-          name: "Mark interested in Weekend basketball club",
-          exact: true,
-        })
-        .isDisabled(),
-      true,
-    );
-    await choose("adult");
-    assert.equal(await page.locator("#registration-preview").count(), 0);
-    report.interactions.push(
-      "ineligible direct-link explanation, comparison save allowed, new interest/registration preview unavailable, preview resets on profile change",
-    );
-    await page.setViewportSize({ width: 390, height: 844 });
-    await visit("/");
-    await page.getByRole("button", { name: "Open menu", exact: true }).click();
-    await page
-      .getByRole("navigation", { name: "Mobile navigation" })
-      .getByRole("link", { name: "Explore activities", exact: true })
-      .click();
-    await page.waitForURL("**/explore");
-    assert.equal(
-      await page
-        .getByRole("button", { name: "Open menu", exact: true })
-        .getAttribute("aria-expanded"),
-      "false",
-    );
-    await choose("guardian");
-    await page
-      .getByLabel("Exploring for", { exact: true })
-      .selectOption("teen-demo");
-    await visit("/profile");
-    await capture("390-guardian-teen");
-    for (const [role, route] of [
-      ["organizer", "/organizer"],
-      ["admin", "/admin"],
+      [
+        "Listings by activity type",
+        "Arts and Music",
+        activities.filter((item) => item.categoryId === "arts").length + 3,
+      ],
     ]) {
-      await page.getByLabel("Demo view:").selectOption(role);
-      await page.waitForURL("**" + route);
+      const row = panel(label)
+        .locator("dl > div")
+        .filter({ has: page.getByText(value, { exact: true }) });
+      await text(String(count), row);
     }
-    report.interactions.push(
-      "mobile profile/child switchers, mobile navigation, organizer/admin workspaces remain accessible",
-    );
-    const legacy = await browser.newContext();
-    await legacy.addInitScript(() => {
-      if (!sessionStorage.getItem("legacy-seeded")) {
-        localStorage.setItem(
-          "active-dhaka:activities:v1",
-          JSON.stringify({ savedIds: ["dhanmondi-photo"], interestedIds: [] }),
-        );
-        sessionStorage.setItem("legacy-seeded", "yes");
-      }
-    });
-    const old = await legacy.newPage();
-    await old.goto(origin + "/my-activities");
-    await old
-      .getByRole("heading", { name: "See your city: photo walk", exact: true })
-      .waitFor();
-    await old.getByLabel("Demo profile", { exact: true }).selectOption("child");
-    await old
-      .getByRole("heading", { name: "Stories on a Saturday", exact: true })
-      .waitFor();
-    assert.equal(
-      await old
-        .getByRole("heading", {
-          name: "See your city: photo walk",
-          exact: true,
-        })
-        .count(),
-      0,
-    );
-    const blocked = await browser.newContext();
-    await blocked.addInitScript(() =>
-      Object.defineProperty(window, "localStorage", {
-        get() {
-          throw new DOMException("blocked", "SecurityError");
-        },
+    const popularity = page.locator(".workflow-panel").filter({
+      has: page.getByRole("heading", {
+        name: "Users and most popular activity type by age bracket",
+        exact: true,
       }),
-    );
-    const denied = await blocked.newPage();
-    await denied.goto(origin + "/activities/badda-reading");
-    await denied
-      .getByLabel("Demo profile", { exact: true })
-      .selectOption("child");
-    await denied
-      .getByRole("button", { name: "Save Stories on a Saturday", exact: true })
-      .click();
-    await denied
-      .getByRole("button", {
-        name: "Remove Stories on a Saturday from saved activities",
-        exact: true,
-      })
-      .waitFor();
-    await denied
-      .getByRole("status")
-      .filter({ hasText: "this visit only" })
-      .waitFor();
-    const images = await browser.newContext();
-    await images.route("**/images/**", (route) => route.abort());
-    const fallback = await images.newPage();
-    await fallback.goto(origin + "/activities/weekend-basketball");
-    await fallback
-      .getByRole("img", { name: "Activity photo unavailable", exact: true })
-      .waitFor();
-    report.interactions.push(
-      "legacy migration to adult only, blocked storage stays usable, existing image fallback",
-    );
-    await visit("/");
-    await choose("adult");
-    await page
-      .getByLabel("What would you like to try?", { exact: true })
-      .fill("workshop");
-    await page
-      .getByRole("button", { name: "Search activities", exact: true })
-      .click();
-    await page.waitForURL("**/explore?q=workshop");
-    await page.getByLabel("Maximum budget (৳)", { exact: true }).fill("700");
-    await count(1);
-    await page.locator(".activity-card h3 a").click();
-    await page
-      .getByRole("heading", {
-        name: "Make your mark: creative studio",
-        exact: true,
-      })
-      .waitFor();
-    const workshopSave = page.getByRole("button", {
-      name: "Save Make your mark: creative studio",
-      exact: true,
     });
-    if (await workshopSave.count()) await workshopSave.click();
-    await page
-      .getByRole("button", {
-        name: "Remove Make your mark: creative studio from saved activities",
-        exact: true,
-      })
-      .waitFor();
-    await page
-      .getByRole("link", { name: "Back to explore", exact: true })
-      .click();
-    await page.waitForURL("**/explore?q=workshop&maxFee=700");
-    await page.locator(".activity-card h3 a").click();
-    await page
-      .getByRole("heading", {
-        name: "Make your mark: creative studio",
-        exact: true,
-      })
-      .waitFor();
-    await choose("guardian");
-    await page
-      .getByLabel("Exploring for", { exact: true })
-      .selectOption("child-demo");
-    await page
-      .getByText(/Riya is 10; the minimum age is 12/)
-      .first()
-      .waitFor();
-    report.interactions.push(
-      "faculty start: home search, affordable workshop, save, return to filters, guardian eligibility",
+    await text(
+      "Arts and Music",
+      popularity
+        .locator("dl > div")
+        .filter({ has: page.getByText("Teen", { exact: true }) }),
     );
-    // Drive the same listing through every workspace and reload between decisions.
-    await page.setViewportSize({ width: 390, height: 844 });
-    await visit("/organizer");
+    await page.getByLabel("Account group").selectOption("organizer");
     await page
-      .getByRole("button", { name: "Create activity", exact: true })
+      .getByLabel("Search accounts")
+      .fill(addresses.organizer.toUpperCase());
+    await page
+      .getByText("Rafi Demo Organizer · Active", { exact: true })
       .click();
-    await capture("390-organizer-form");
-    const title = "Tejgaon art workshop";
-    for (const [name, value] of Object.entries({
-      title,
-      description: "A fictional art workshop for all ages.",
-      neighborhood: "Tejgaon",
-      venue: "Fictional studio",
-      startsAt: "2035-02-02T11:00",
-      endsAt: "2035-02-02T10:00",
-      registrationDeadline: "2035-02-01T10:00",
-      minAge: "8",
-      capacity: "12",
-      organizerDetails: "Fictional community art team",
-    }))
-      await page.locator(`.workflow-form [name="${name}"]`).fill(value);
-    await page.getByLabel("Category", { exact: true }).selectOption("arts");
-    await page.getByRole("button", { name: "Submit for review" }).click();
-    await page.getByText("End time must be after the start time.").waitFor();
-    await page.getByLabel("Ends at", { exact: true }).fill("2035-02-02T13:00");
-    await page.getByRole("button", { name: "Submit for review" }).click();
-    await page
-      .getByRole("status")
-      .filter({ hasText: "is pending review" })
-      .waitFor();
-    const search = "/explore?q=" + encodeURIComponent(title);
-    const listing = () =>
-      page.locator(".workflow-panel").filter({
-        has: page.getByRole("heading", { name: title, exact: true }),
-      });
-    await visit(search);
-    await count(0);
+    await confirm(page.getByRole("button", { name: "Suspend account" }));
+    await text(/Demo Administrator suspended Rafi Demo Organizer/);
+    await login(addresses.organizer, false);
+    await details(listing);
+    await text("This activity isn’t available.");
+    await login(addresses.admin);
     await visit("/admin");
-    await listing().getByText("Review listing details").click();
-    await listing().getByRole("button", { name: "Reject listing" }).click();
-    assert.equal(
-      await listing()
-        .getByLabel("Rejection reason")
-        .evaluate((input) => input.validity.valueMissing),
-      true,
-    );
-    await listing()
-      .getByLabel("Rejection reason")
-      .fill("Add arrival instructions.");
-    await listing().getByRole("button", { name: "Reject listing" }).click();
-    await visit("/organizer");
-    await listing()
-      .getByText("Add arrival instructions.", { exact: false })
-      .waitFor();
-    await listing()
-      .getByRole("button", { name: "Edit " + title })
-      .click();
+    await page.getByLabel("Search accounts").fill("Rafi Demo");
     await page
-      .locator('.workflow-form textarea[name="description"]')
-      .fill("Fictional workshop. Meet at the front entrance.");
-    await page.getByRole("button", { name: "Resubmit for review" }).click();
-    await visit("/admin");
-    await listing().getByText("Review listing details").click();
-    await listing()
-      .getByRole("button", { name: "Approve and publish" })
+      .getByText("Rafi Demo Organizer · Suspended", { exact: true })
       .click();
-    await visit(search);
-    await count(1);
-    await page
-      .getByLabel("Dhaka area", { exact: true })
-      .selectOption("Tejgaon");
-    await page.locator(".activity-card h3 a").click();
-    await page.getByRole("heading", { name: title, exact: true }).waitFor();
-    const detail = new URL(page.url()).pathname;
-    for (const identity of ["child", "teen", "adult"]) {
-      await choose(identity);
-      await page
-        .getByRole("button", {
-          name: "Mark interested in " + title,
-          exact: true,
-        })
-        .click();
-      await page.reload();
-      await page
-        .getByRole("button", {
-          name: "Remove interest in " + title,
-          exact: true,
-        })
-        .waitFor();
+    await confirm(page.getByRole("button", { name: "Reactivate account" }));
+    await text(/Demo Administrator reactivated Rafi Demo Organizer/);
+    await login(addresses.organizer);
+    await details(listing);
+    await visible(page.getByRole("heading", { name: title, exact: true }));
+
+    let layouts = 0;
+    for (const width of [1440, 390, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const [actor, path] of [
+        ["adult", "/"],
+        ["adult", "/explore"],
+        ["adult", listing],
+        ["adult", "/my-activities"],
+        ["guardian", "/profile"],
+        ["organizer", "/organizer"],
+        ["admin", "/admin"],
+        ["admin", "/login"],
+        ["admin", "/register"],
+      ]) {
+        if (
+          actor !==
+          (await page.evaluate(() =>
+            sessionStorage.getItem("last-layout-actor"),
+          ))
+        ) {
+          await login(addresses[actor]);
+          await page.evaluate(
+            (value) => sessionStorage.setItem("last-layout-actor", value),
+            actor,
+          );
+        }
+        await visit(path);
+        if (width === 390 && path === "/") {
+          await page.getByRole("button", { name: "Open menu" }).click();
+          await visible(
+            page.getByRole("navigation", { name: "Mobile navigation" }),
+          );
+          await page.keyboard.press("Escape");
+          await absent(
+            page.getByRole("navigation", { name: "Mobile navigation" }),
+          );
+        }
+        await page.evaluate(async () => {
+          for (const img of document.images) img.loading = "eager";
+          await Promise.allSettled(
+            [...document.images].map((img) => img.decode()),
+          );
+          await document.fonts.ready;
+        });
+        const measurements = await page.evaluate(() => ({
+          width: document.documentElement.scrollWidth,
+          broken: Array.from(document.images).filter(
+            (img) => img.complete && !img.naturalWidth,
+          ).length,
+          unlabelled: Array.from(
+            document.querySelectorAll("input,select,textarea"),
+          ).filter(
+            (field) =>
+              !field.labels?.length && !field.getAttribute("aria-label"),
+          ).length,
+        }));
+        assert.ok(
+          measurements.width <= width,
+          `Overflow on ${path} at ${width}px: ${measurements.width}`,
+        );
+        assert.equal(measurements.broken, 0, path);
+        assert.equal(measurements.unlabelled, 0, path);
+        layouts++;
+      }
     }
+    await login(addresses.organizer);
+    await visit("/organizer");
+    await panel(title).getByText("Interest leads (2)").click();
+    await text("Contacted", panel(title));
+    await confirm(
+      panel(title).getByRole("button", { name: "Deactivate listing" }),
+    );
+    await page.getByLabel("Filter by status").selectOption("deactivated");
+    await text("Deactivated", panel(title));
+    await login(addresses.adult);
+    await details(listing);
+    await text("This activity isn’t available.");
     await visit("/profile");
-    await page
-      .getByLabel(
-        "Include my fictional name, email, and phone in organizer previews",
-        { exact: true },
-      )
-      .uncheck();
-    await visit("/organizer");
-    await listing().getByText("Interested users preview (3)").click();
-    const records = listing().locator(".workflow-interest");
-    assert.deepEqual(await records.nth(0).locator("dt").allTextContents(), [
-      "Child first name",
-      "Child age",
-      "Guardian name",
-      "Guardian email",
-      "Guardian phone",
-    ]);
-    assert.deepEqual(await records.nth(1).locator("dt").allTextContents(), [
-      "First name",
-      "Age",
-    ]);
-    assert.equal(await records.nth(2).locator("dt").count(), 0);
-    await visit("/profile");
-    await page
-      .getByLabel(
-        "Include my fictional name, email, and phone in organizer previews",
-        { exact: true },
-      )
-      .check();
-    await visit("/organizer");
-    await listing().getByText("Interested users preview (3)").click();
-    assert.deepEqual(await records.nth(2).locator("dt").allTextContents(), [
-      "Name",
-      "Email",
-      "Phone",
-    ]);
-    await page.setViewportSize({ width: 1440, height: 960 });
-    await capture("1440-organizer-interests");
-    await listing()
-      .getByRole("button", { name: "Edit " + title })
-      .click();
-    await page.getByRole("button", { name: "Resubmit for review" }).click();
-    await visit(detail);
-    await page.getByText("This activity isn’t available.").waitFor();
-    await visit("/admin");
-    await listing().getByText("Review listing details").click();
-    await capture("1440-admin-review");
-    await listing()
-      .getByRole("button", { name: "Approve and publish" })
-      .click();
-    await visit("/organizer");
-    await listing().getByText("Interested users preview (3)").waitFor();
-    await page.getByRole("button", { name: "Reset Demo Data" }).click();
-    await page.getByRole("button", { name: "Cancel reset" }).click();
-    await listing().waitFor();
     await page.getByRole("button", { name: "Reset Demo Data" }).click();
     await page.getByRole("button", { name: "Restore demo examples" }).click();
     await page.reload();
-    assert.equal(await listing().count(), 0);
-    await visit(search);
-    await count(0);
-    report.interactions.push(
-      "organizer validation, admin rejection and resubmission, publication, age-limited interest previews, refresh, and reset",
-    );
-    assert.deepEqual(errors, []);
-    report.errors = errors;
-    fs.writeFileSync(
-      path.join(out, "browser-report.json"),
-      JSON.stringify(report, null, 2),
-    );
+    await visible(page.getByRole("link", { name: "Demo login", exact: true }));
+    await details(listing);
+    await text("This activity isn’t available.");
+    assert.deepEqual(exceptions, []);
     console.log(
-      JSON.stringify(
-        {
-          pass: true,
-          layouts: report.layouts.length,
-          interactions: report.interactions,
-          errors,
-        },
-        null,
-        2,
-      ),
+      `Browser acceptance passed for WBS 1.1–6.3 (17 features), plus ${layouts} layout checks, reset, direct URLs and refresh.`,
     );
   } finally {
     await browser.close();

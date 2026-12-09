@@ -10,6 +10,7 @@ export interface DiscoveryFilters {
   from?: string;
   to?: string;
   sort?: string;
+  day?: string;
 }
 
 export interface DiscoveryPreferences {
@@ -22,13 +23,33 @@ export interface DiscoveryPreferences {
 
 export const lowCostLimit = 300;
 export const categoryLabels: Record<CategoryId, string> = {
-  sports: "Sports & fitness",
-  arts: "Arts & creativity",
-  learning: "Learning & skills",
+  sports: "Sports and Fitness",
+  arts: "Arts and Music",
+  learning: "Class",
   volunteering: "Volunteering",
-  outdoors: "Nature & outdoors",
-  community: "Community",
+  outdoors: "Wellness Session",
+  community: "Leadership Program",
+  internship: "Internship",
+  career: "Career Event",
+  competition: "Competition",
 };
+export const weekDays = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+];
+export function costTypeOf(activity: Activity) {
+  return activity.costType ?? (activity.fee > 0 ? "Paid" : "Free");
+}
+export function costLabel(activity: Activity) {
+  return costTypeOf(activity) === "Paid"
+    ? `Paid · ${formatFee(activity.fee)}`
+    : costTypeOf(activity);
+}
 
 export function isAgeEligible(
   activity: Pick<Activity, "minAge" | "maxAge">,
@@ -76,11 +97,22 @@ export function filterError(filters: DiscoveryFilters) {
     return "Choose valid start and end dates.";
   if (filters.from && filters.to && filters.from > filters.to)
     return "The end date must be on or after the start date.";
-  if (filters.fee && !["free", "paid", "low-cost"].includes(filters.fee))
+  if (
+    filters.fee &&
+    !["free", "paid", "stipend", "low-cost"].includes(filters.fee)
+  )
     return "Choose a price option or clear your filters.";
   if (
     filters.sort &&
-    !["date", "date-desc", "price", "price-desc"].includes(filters.sort)
+    ![
+      "date",
+      "date-desc",
+      "price",
+      "price-desc",
+      "newest",
+      "deadline",
+      "seats",
+    ].includes(filters.sort)
   )
     return "Choose a sort option or clear your filters.";
   return "";
@@ -111,8 +143,20 @@ export function filterActivities(
         return false;
       if (filters.age && !isAgeEligible(activity, Number(filters.age)))
         return false;
-      if (filters.fee === "free" && activity.fee !== 0) return false;
-      if (filters.fee === "paid" && activity.fee <= 0) return false;
+      if (
+        filters.fee &&
+        filters.fee !== "low-cost" &&
+        costTypeOf(activity).toLowerCase() !== filters.fee
+      )
+        return false;
+      if (
+        filters.day &&
+        new Intl.DateTimeFormat("en-GB", {
+          weekday: "long",
+          timeZone: "Asia/Dhaka",
+        }).format(new Date(activity.startsAt)) !== filters.day
+      )
+        return false;
       if (
         filters.fee === "low-cost" &&
         (activity.fee <= 0 || activity.fee > lowCostLimit)
@@ -127,6 +171,21 @@ export function filterActivities(
     })
     .sort((a, b) => {
       const dateOrder = Date.parse(a.startsAt) - Date.parse(b.startsAt);
+      const newest =
+        Date.parse(b.approvedAt ?? b.submittedAt ?? "2026-12-05") -
+        Date.parse(a.approvedAt ?? a.submittedAt ?? "2026-12-05");
+      if (filters.sort === "newest") return newest;
+      if (filters.sort === "deadline")
+        return (
+          (a.registrationDeadline
+            ? Date.parse(a.registrationDeadline)
+            : Infinity) -
+            (b.registrationDeadline
+              ? Date.parse(b.registrationDeadline)
+              : Infinity) || newest
+        );
+      if (filters.sort === "seats")
+        return (b.availableSeats ?? -1) - (a.availableSeats ?? -1) || newest;
       if (filters.sort === "price") return a.fee - b.fee || dateOrder;
       if (filters.sort === "price-desc") return b.fee - a.fee || dateOrder;
       return filters.sort === "date-desc" ? -dateOrder : dateOrder;
@@ -154,6 +213,7 @@ export function discoveryReasons(
 }
 
 export function registrationStatus(activity: Activity, now = Date.now()) {
+  if (activity.publicationState === "closed") return "Closed";
   if (Date.parse(activity.endsAt) <= now) return "This activity has ended.";
   if (Date.parse(activity.startsAt) <= now)
     return "This activity has already started.";

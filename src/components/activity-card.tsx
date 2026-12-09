@@ -12,14 +12,13 @@ import { ActivityActions } from "./activity-actions";
 import { ActivityDeadline } from "./activity-deadline";
 import { ActivityImage } from "./activity-image";
 import { DiscoveryReasons } from "./discovery-reasons";
-import { useDiscoveryProfile } from "./demo-context";
+import { useDemo } from "./demo-context";
 import type { DiscoveryPreferences } from "@/lib/activities";
-import { organizers } from "@/data/demo";
 import {
   ageRange,
   categoryLabels,
   formatDate,
-  formatFee,
+  costLabel,
 } from "@/lib/activities";
 import type { Activity } from "@/types";
 
@@ -32,7 +31,7 @@ export function ActivityCard({
   preferences?: DiscoveryPreferences;
   exploreSearch?: string;
 }) {
-  const profile = useDiscoveryProfile();
+  const { profile, organizers } = useDemo();
   const organizer = organizers.find((o) => o.id === activity.organizerId);
   return (
     <Card className="activity-card group">
@@ -98,8 +97,7 @@ export function ActivityCard({
             {organizer?.name ?? "Organizer not provided"}
           </span>
           <span className={activity.fee === 0 ? "fee-free" : "fee"}>
-            {formatFee(activity.fee)}
-            {activity.fee > 0 && <small> / person</small>}
+            {costLabel(activity)}
           </span>
         </div>
         <ActivityActions activity={activity} />

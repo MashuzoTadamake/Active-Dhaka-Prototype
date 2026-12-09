@@ -1,8 +1,16 @@
 export type DemoRole = "participant" | "guardian" | "organizer" | "admin";
-export type DemoIdentity = "child" | "teen" | "adult" | "guardian";
-export type PublicationState = "draft" | "pending" | "published" | "rejected";
+export type PublicationState =
+  "draft" | "pending" | "published" | "rejected" | "closed" | "deactivated";
 export type CategoryId =
-  "sports" | "arts" | "learning" | "volunteering" | "outdoors" | "community";
+  | "sports"
+  | "arts"
+  | "learning"
+  | "volunteering"
+  | "outdoors"
+  | "community"
+  | "internship"
+  | "career"
+  | "competition";
 
 export interface Category {
   id: CategoryId;
@@ -20,6 +28,9 @@ export interface Activity {
   startsAt: string;
   endsAt: string;
   fee: number;
+  costType?: "Free" | "Paid" | "Stipend";
+  submittedAt?: string;
+  approvedAt?: string;
   currency: "BDT";
   minAge: number;
   maxAge: number | null;
@@ -66,6 +77,8 @@ export interface Organizer {
   name: string;
   description: string;
   neighborhood: string;
+  type?: string;
+  phone?: string;
   verificationStatus: "verified" | "pending" | "unverified";
   isDemo: true;
 }

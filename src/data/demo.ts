@@ -12,17 +12,17 @@ import type {
 export const categories: Category[] = [
   {
     id: "sports",
-    name: "Sports & fitness",
+    name: "Sports and Fitness",
     description: "Move more. Find your team.",
   },
   {
     id: "arts",
-    name: "Arts & creativity",
+    name: "Arts and Music",
     description: "Make something that is yours.",
   },
   {
     id: "learning",
-    name: "Learning & skills",
+    name: "Class",
     description: "Follow your next curiosity.",
   },
   {
@@ -32,13 +32,28 @@ export const categories: Category[] = [
   },
   {
     id: "outdoors",
-    name: "Nature & outdoors",
+    name: "Wellness Session",
     description: "A fresh perspective outside.",
   },
   {
     id: "community",
-    name: "Community",
+    name: "Leadership Program",
     description: "Good things happen together.",
+  },
+  {
+    id: "internship",
+    name: "Internship",
+    description: "Learn through experience.",
+  },
+  {
+    id: "career",
+    name: "Career Event",
+    description: "Explore career options.",
+  },
+  {
+    id: "competition",
+    name: "Competition",
+    description: "Put your skills to the test.",
   },
 ];
 
@@ -469,7 +484,6 @@ export const demoTeen: UserProfile = {
   age: 16,
   neighborhood: "Uttara",
   interests: ["sports", "learning", "volunteering"],
-  guardianId: "guardian-demo",
   isDemo: true,
 };
 export const demoProfiles: UserProfile[] = [demoChild, demoTeen, demoUser];
@@ -481,7 +495,7 @@ export const demoGuardian: GuardianProfile = {
   neighborhood: "Aftabnagar",
   email: "samira.guardian@example.invalid",
   phone: "01XXX-000-201 (fictional)",
-  dependentIds: [demoChild.id, demoTeen.id],
+  dependentIds: [demoChild.id],
   relationship: "Parent",
   isDemo: true,
 };

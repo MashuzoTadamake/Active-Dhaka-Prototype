@@ -1,339 +1,246 @@
+import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import {
-  ArrowUpRight,
-  Bookmark,
-  Heart,
-  LockKeyhole,
-  MapPin,
-  Users,
-} from "lucide-react";
+import { ArrowUpRight, Bookmark, Heart, MapPin, Users } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { DemoNote, PageHeading } from "@/components/page-parts";
 import { ActivityCard } from "@/components/activity-card";
-import { demoGuardian, demoProfiles } from "@/data/demo";
-import { categoryLabels } from "@/lib/activities";
-import { identityLabels, organizerInformation } from "@/lib/demo-role";
+import { ageBracket } from "@/lib/accounts";
 import { useDemo } from "@/components/demo-context";
-import type { DemoIdentity } from "@/types";
 
 export function ProfilePage() {
   const {
     activities,
-    identity,
-    setIdentity,
+    role,
+    account,
     profile,
+    childProfiles,
     activeChildId,
     setActiveChild,
+    saveChild,
     savedIds,
     interestedIds,
-    shareAdultDetails,
-    setAdultSharing,
   } = useDemo();
-  const isGuardian = identity === "guardian";
-  const person = isGuardian ? demoGuardian : profile;
-  const preview = organizerInformation(
-    profile,
-    shareAdultDetails,
-    demoGuardian,
-  );
+  const [editing, setEditing] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const child = childProfiles.find((person) => person.id === editing);
+  if (!account)
+    return (
+      <>
+        <PageHeading
+          title="Demo profiles"
+          description="Log in to browse and manage your fictional profile."
+        />
+        <Button asChild>
+          <Link to="/login">Demo login</Link>
+        </Button>
+      </>
+    );
+  const guard = role === "guardian";
   const saved = activities.filter(
-    (a) => a.publicationState === "published" && savedIds.includes(a.id),
+    (item) =>
+      ["published", "closed"].includes(item.publicationState) &&
+      savedIds.includes(item.id),
   );
   const interested = activities.filter(
-    (a) => a.publicationState === "published" && interestedIds.includes(a.id),
+    (item) =>
+      ["published", "closed"].includes(item.publicationState) &&
+      interestedIds.includes(item.id),
   );
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const result = saveChild(new FormData(event.currentTarget), child?.id);
+    setError(result);
+    if (!result) {
+      setEditing(null);
+      setNotice("Child profile saved and selected.");
+    }
+  }
   return (
     <>
       <PageHeading
-        title={
-          isGuardian
-            ? "A little discovery, together."
-            : "A profile that feels like you."
-        }
+        title={guard ? "Guardian dashboard" : "My profile"}
         description={
-          isGuardian
-            ? `Samira’s guardian dashboard · currently managing ${profile.firstName}, age ${profile.age}.`
-            : "Compare age suitability and proposed sharing rules using fictional demo identities."
+          guard
+            ? "Manage fictional child profiles and decide which activities to save or show interest in on their behalf."
+            : "Your fictional profile determines your activity matches."
         }
       />
       <DemoNote>
-        Every identity, relationship, and contact detail here is fictional.
-        Switching profiles simulates an experience; it is not sign-in,
-        permission enforcement, or a private account. Do not enter real personal
-        or child information.
+        Demo Mode · Use fictional information only. Guardian access and
+        participation controls are simulated.
       </DemoNote>
-      <div className="identity-options" aria-label="Choose a demo identity">
-        {(Object.entries(identityLabels) as [DemoIdentity, string][]).map(
-          ([value, label]) => (
-            <Button
-              key={value}
-              size="sm"
-              variant={identity === value ? "default" : "outline"}
-              aria-pressed={identity === value}
-              onClick={() => setIdentity(value)}
-            >
-              {label}
-            </Button>
-          ),
-        )}
-      </div>
       <Card className="profile-card">
         <div className="profile-top">
           <div className="profile-avatar">
-            {person.displayName
-              .split(" ")
-              .map((w) => w[0])
-              .slice(0, 2)
-              .join("")}
+            {profile.firstName.slice(0, 2).toUpperCase()}
           </div>
           <div>
-            <h2>{person.displayName}</h2>
+            <h2>{profile.displayName}</h2>
             <p>
               <MapPin size={14} />
-              {person.neighborhood}, Dhaka
+              {profile.neighborhood}
             </p>
           </div>
-          <Badge>Fictional {identity}</Badge>
+          <Badge>
+            {ageBracket(profile.age)} · age {profile.age}
+          </Badge>
         </div>
-        <dl className="profile-facts">
-          <div>
-            <dt>Age</dt>
-            <dd>{person.age} years</dd>
-          </div>
-          <div>
-            <dt>{isGuardian ? "Relationship" : "Profile type"}</dt>
-            <dd>
-              {isGuardian
-                ? demoGuardian.relationship
-                : profile.age < 18
-                  ? "Linked minor demo profile"
-                  : "Adult demo profile"}
-            </dd>
-          </div>
-          <div>
-            <dt>Account status</dt>
-            <dd>Simulation only</dd>
-          </div>
-        </dl>
-        <h3>
-          {isGuardian
-            ? `Activity interests for ${profile.firstName}`
-            : "Interests to explore"}
-        </h3>
-        <div className="interest-tags">
-          {profile.interests.map((id) => (
-            <Link to={`/explore?category=${id}`} key={id}>
-              {categoryLabels[id]}
-              <ArrowUpRight size={13} />
-            </Link>
-          ))}
-        </div>
-        {!isGuardian && profile.guardianId && (
-          <p className="profile-link-note">
-            Linked guardian: {demoGuardian.displayName} · fictional
-            relationship. No consent or secure guardianship has been
-            established.
-          </p>
-        )}
       </Card>
-      {isGuardian && (
+      {guard && (
         <section className="dashboard-section">
           <div className="dashboard-section-title">
             <h2>
               <Users size={20} />
               Linked child profiles
             </h2>
-            <Badge>Fictional family</Badge>
-          </div>
-          <p className="guardian-intro">
-            Choose who you’re exploring for. Their age, saved activities, and
-            interest list update together. This relationship is sample data, not
-            a verified permission.
-          </p>
-          <div className="linked-profile-grid">
-            {demoProfiles
-              .filter((p) => demoGuardian.dependentIds.includes(p.id))
-              .map((child) => (
-                <Card className="dependent-card" key={child.id}>
-                  <div>
-                    <span className="child-avatar">{child.firstName[0]}</span>
-                    <div>
-                      <h3>{child.displayName}</h3>
-                      <p>
-                        Age {child.age} · {child.neighborhood}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="dependent-interests">
-                    {child.interests.map((i) => (
-                      <Badge key={i}>{categoryLabels[i]}</Badge>
-                    ))}
-                  </div>
-                  <Button
-                    size="sm"
-                    variant={activeChildId === child.id ? "default" : "outline"}
-                    aria-pressed={activeChildId === child.id}
-                    onClick={() => setActiveChild(child.id)}
-                  >
-                    {activeChildId === child.id
-                      ? `Managing ${child.firstName}`
-                      : `Manage ${child.firstName}`}
-                  </Button>
-                </Card>
-              ))}
-          </div>
-          <div className="guardian-active-summary">
-            <div>
-              <strong>
-                Exploring for {profile.firstName}, age {profile.age}
-              </strong>
-              <p>
-                Age-suitable discovery still checks each activity’s guardian
-                requirements.
-              </p>
-            </div>
-            <Button asChild>
-              <Link to="/explore">
-                Explore for {profile.firstName} <ArrowUpRight />
-              </Link>
+            <Button
+              size="sm"
+              onClick={() => {
+                setEditing("new");
+                setError("");
+              }}
+            >
+              Add child profile
             </Button>
           </div>
-        </section>
-      )}
-      {!isGuardian && (
-        <div className="profile-discovery-links">
-          <Button asChild>
-            <Link to="/explore">
-              Explore age-suitable activities <ArrowUpRight />
-            </Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link to="/my-activities">
-              View {profile.firstName}’s activities <ArrowUpRight />
-            </Link>
-          </Button>
-        </div>
-      )}
-      <section
-        className="dashboard-section privacy-preview"
-        id="organizer-preview"
-      >
-        <h2>Organizer-facing information preview</h2>
-        <p className="privacy-preview-intro">
-          If participation interest is marked for {profile.firstName}, the
-          proposed rules would show the following fields. This preview sends
-          nothing to an organizer.
-        </p>
-        <Card className="privacy-preview-card">
-          <p className="privacy-rule">{preview.rule}</p>
-          {identity === "adult" && (
-            <label className="adult-sharing-choice">
-              <input
-                type="checkbox"
-                checked={shareAdultDetails}
-                onChange={(e) => setAdultSharing(e.target.checked)}
-              />
-              Include my fictional name, email, and phone in organizer previews
-            </label>
-          )}
-          {preview.fields.length ? (
-            <dl className="organizer-fields">
-              {preview.fields.map(([label, value]) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{value}</dd>
+          <div className="workflow-list">
+            {childProfiles.length === 0 && (
+              <p>No child profiles yet. Add a fictional child to start.</p>
+            )}
+            {childProfiles.map((person) => (
+              <Card className="dependent-card" key={person.id}>
+                <div>
+                  <span className="child-avatar">{person.firstName[0]}</span>
+                  <div>
+                    <h3>{person.firstName}</h3>
+                    <p>
+                      Age {person.age} · {person.dateOfBirth ?? "Demo profile"}
+                    </p>
+                  </div>
                 </div>
-              ))}
-            </dl>
-          ) : (
-            <p className="no-shared-details">
-              No adult details shared. Use the optional checkbox to demonstrate
-              voluntary sharing of the fictional details.
+                <Button
+                  size="sm"
+                  variant={activeChildId === person.id ? "default" : "outline"}
+                  aria-pressed={activeChildId === person.id}
+                  onClick={() => setActiveChild(person.id)}
+                >
+                  Explore for {person.firstName}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setEditing(person.id);
+                    setError("");
+                  }}
+                >
+                  Edit {person.firstName}
+                </Button>
+              </Card>
+            ))}
+          </div>
+          {editing && (
+            <Card className="workflow-panel account-panel">
+              <form className="workflow-form" onSubmit={submit} key={editing}>
+                <h2>{child ? "Edit child profile" : "Add child profile"}</h2>
+                <div className="workflow-fields">
+                  <label>
+                    Fictional first name
+                    <Input
+                      name="firstName"
+                      required
+                      defaultValue={child?.firstName}
+                      maxLength={40}
+                    />
+                  </label>
+                  <label>
+                    Date of birth
+                    <Input
+                      name="dateOfBirth"
+                      type="date"
+                      required
+                      defaultValue={child?.dateOfBirth}
+                    />
+                  </label>
+                </div>
+                {error && (
+                  <p className="filter-error" role="alert">
+                    {error}
+                  </p>
+                )}
+                <div className="workflow-actions">
+                  <Button type="submit">Save child profile</Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setEditing(null)}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </form>
+            </Card>
+          )}
+          {notice && (
+            <p className="workflow-notice" role="status">
+              {notice}
             </p>
           )}
-          <p className="privacy-proposal-note">
-            Proposed prototype rules only. This is not a claim of legal
-            compliance, real consent, or secure privacy protection. Example
-            emails use .invalid and phone placeholders cannot be called.
-          </p>
-        </Card>
-      </section>
-      {isGuardian && (
+        </section>
+      )}
+      <div className="profile-discovery-links">
+        <Button asChild>
+          <Link to="/explore">
+            Explore age-suitable activities <ArrowUpRight />
+          </Link>
+        </Button>
+        <Button asChild variant="outline">
+          <Link to="/my-activities">View saved activities</Link>
+        </Button>
+      </div>
+      {guard && activeChildId && (
         <>
           <section className="dashboard-section">
-            <div className="dashboard-section-title">
-              <h2>
-                <Bookmark size={19} />
-                Saved for {profile.firstName}
-              </h2>
-              <span>
-                {saved.length} {saved.length === 1 ? "activity" : "activities"}
-              </span>
-            </div>
+            <h2 className="icon-heading">
+              <Bookmark size={20} />
+              Saved for {profile.firstName}
+            </h2>
             {saved.length ? (
               <div className="activity-grid dashboard-card-grid">
-                {saved.map((a) => (
-                  <ActivityCard key={a.id} activity={a} />
+                {saved.map((activity) => (
+                  <ActivityCard key={activity.id} activity={activity} />
                 ))}
               </div>
             ) : (
-              <div className="profile-section-empty">
-                <p>No saved activities for {profile.firstName} yet.</p>
-                <Button asChild variant="outline">
-                  <Link to="/explore">
-                    Explore for {profile.firstName} <ArrowUpRight />
-                  </Link>
-                </Button>
-              </div>
+              <p>No saved activities for this child.</p>
             )}
           </section>
           <section className="dashboard-section">
-            <div className="dashboard-section-title">
-              <h2>
-                <Heart size={19} />
-                Review participation interest
-              </h2>
-              <span>
-                {interested.length} for {profile.firstName}
-              </span>
-            </div>
+            <h2 className="icon-heading">
+              <Heart size={20} />
+              Participation interest
+            </h2>
             <p className="guardian-intro">
-              Review {profile.firstName}’s interest and the activity’s age and
-              guardian requirements. Interest is not registration, approval, or
-              guardian consent. You can remove an interest using its Interested
-              button.
+              You can add or withdraw interest for this child. The organizer
+              sees the child’s first name and age and your fictional contact
+              details.
             </p>
             {interested.length ? (
               <div className="activity-grid dashboard-card-grid">
-                {interested.map((a) => (
-                  <ActivityCard key={a.id} activity={a} />
+                {interested.map((activity) => (
+                  <ActivityCard key={activity.id} activity={activity} />
                 ))}
               </div>
             ) : (
-              <div className="profile-section-empty">
-                <p>
-                  No participation interest recorded for {profile.firstName}.
-                </p>
-              </div>
+              <p>No participation interest for this child.</p>
             )}
           </section>
         </>
       )}
-      <div className="privacy-note">
-        <LockKeyhole size={20} />
-        <div>
-          <h3>Clear expectations for every demo profile.</h3>
-          <p>
-            The selected identity, active child, sharing choice, saves, and
-            interests are stored in this browser. A guardian and the linked
-            child see the same child collection. localStorage provides no
-            authentication or privacy protection. All routes and sample profiles
-            remain publicly accessible.
-          </p>
-        </div>
-      </div>
     </>
   );
 }

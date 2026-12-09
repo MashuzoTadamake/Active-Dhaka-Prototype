@@ -41,8 +41,8 @@ export function DashboardLayout() {
             <div>
               <p>
                 Restore the original demo listings and profiles? This clears
-                custom listings, review decisions, saves, and interests in this
-                browser.
+                custom accounts, covers, listings, review decisions, saves, and
+                interests in this browser.
               </p>
               <div className="workflow-actions">
                 <Button
@@ -77,8 +77,7 @@ export function DashboardLayout() {
           <Users size={21} />
           <strong>Every perspective, one demo.</strong>
           <p>
-            All workspaces are open for presentation. The role switcher is a
-            preview tool, not a sign-in.
+            Use the demo login to try each workspace with a fictional account.
           </p>
           <ShieldCheck size={17} />
         </div>

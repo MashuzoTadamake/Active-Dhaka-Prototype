@@ -9,6 +9,7 @@ import {
 export interface ActivityState {
   savedIds: string[];
   interestedIds: string[];
+  leads?: Record<string, { at: string; contacted: boolean }>;
 }
 export const activityStorageKey = "active-dhaka:activities:v1";
 const publicIds = new Set(
@@ -30,12 +31,13 @@ export function readActivityState(
   storage: Pick<Storage, "getItem">,
   profileId = demoUser.id,
   knownIds = publicIds,
+  validProfiles: { id: string }[] = demoProfiles,
 ): {
   state: ActivityState;
   warning: string;
 } {
   try {
-    if (!demoProfiles.some((p) => p.id === profileId))
+    if (!validProfiles.some((p) => p.id === profileId))
       throw Error("Unknown demo profile");
     // Keep Prompt 2's shared collection as the adult's legacy data; other profiles never read it.
     const raw =
@@ -74,6 +76,19 @@ export function readActivityState(
       state: {
         savedIds: clean(value.savedIds),
         interestedIds: clean(value.interestedIds),
+        ...("leads" in value && value.leads && typeof value.leads === "object"
+          ? {
+              leads: Object.fromEntries(
+                Object.entries(value.leads).filter(
+                  ([id, lead]) =>
+                    knownIds.has(id) &&
+                    lead &&
+                    typeof lead.at === "string" &&
+                    typeof lead.contacted === "boolean",
+                ),
+              ),
+            }
+          : {}),
       },
       warning: "",
     };
@@ -89,9 +104,10 @@ export function writeActivityState(
   storage: Pick<Storage, "setItem">,
   state: ActivityState,
   profileId = demoUser.id,
+  validProfiles: { id: string }[] = demoProfiles,
 ) {
   try {
-    if (!demoProfiles.some((p) => p.id === profileId)) return false;
+    if (!validProfiles.some((p) => p.id === profileId)) return false;
     storage.setItem(
       profileActivityStorageKey(profileId),
       JSON.stringify(state),

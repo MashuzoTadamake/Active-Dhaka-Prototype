@@ -8,17 +8,40 @@ import { useDemo } from "@/components/demo-context";
 
 type CollectionView = "upcoming" | "all" | "interested";
 export function MyActivitiesPage() {
-  const { activities, savedIds, interestedIds, profile, identity } = useDemo();
+  const {
+    activities,
+    savedIds,
+    interestedIds,
+    profile,
+    identity,
+    canParticipate,
+  } = useDemo();
   const [view, setView] = useState<CollectionView>("upcoming");
+  if (!canParticipate)
+    return (
+      <>
+        <PageHeading
+          title="My activities"
+          description="Log in as a demo participant or guardian to manage saved activities and interest."
+        />
+        <Button asChild>
+          <Link to="/login">Go to demo login</Link>
+        </Button>
+      </>
+    );
   const saved = activities
     .filter(
-      (a) => a.publicationState === "published" && savedIds.includes(a.id),
+      (a) =>
+        ["published", "closed"].includes(a.publicationState) &&
+        savedIds.includes(a.id),
     )
     .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
   const upcoming = saved.filter((a) => Date.parse(a.startsAt) > Date.now());
   const interested = activities
     .filter(
-      (a) => a.publicationState === "published" && interestedIds.includes(a.id),
+      (a) =>
+        ["published", "closed"].includes(a.publicationState) &&
+        interestedIds.includes(a.id),
     )
     .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
   const displayed =

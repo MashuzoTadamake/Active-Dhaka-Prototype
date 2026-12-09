@@ -11,6 +11,7 @@ import {
   filterActivities,
   filterError,
   lowCostLimit,
+  weekDays,
   type DiscoveryFilters,
   type DiscoveryPreferences,
 } from "@/lib/activities";
@@ -21,6 +22,7 @@ const filterKeys = [
   "category",
   "neighborhood",
   "fee",
+  "day",
   "maxFee",
   "from",
   "to",
@@ -28,7 +30,7 @@ const filterKeys = [
 ] as const;
 export function ExplorePage() {
   const [params, setParams] = useSearchParams();
-  const { profile, activities } = useDemo();
+  const { profile, activities, discoveryAge, ageOverride } = useDemo();
   const neighborhoods = [
     ...new Set(
       activities
@@ -39,11 +41,10 @@ export function ExplorePage() {
   const filters: DiscoveryFilters = Object.fromEntries(
     filterKeys.map((key) => [key, params.get(key) ?? ""]),
   );
-  const includeOtherAges = params.get("ages") === "all";
-  filters.age = includeOtherAges ? "" : String(profile.age);
-  const results = filterActivities(activities, filters);
+  filters.age = discoveryAge;
+  const results = discoveryAge ? filterActivities(activities, filters) : [];
   const error = filterError(filters);
-  const hasFilters = includeOtherAges || filterKeys.some((key) => filters[key]);
+  const hasFilters = filterKeys.some((key) => filters[key]);
   const budget = filters.maxFee
     ? Number(filters.maxFee)
     : filters.fee === "free"
@@ -61,7 +62,7 @@ export function ExplorePage() {
     neighborhood: filters.neighborhood || profile.neighborhood,
     budget,
   };
-  function update(key: keyof DiscoveryFilters | "ages", value: string) {
+  function update(key: keyof DiscoveryFilters, value: string) {
     setParams(
       (previous) => {
         const next = new URLSearchParams(previous);
@@ -111,15 +112,6 @@ export function ExplorePage() {
             </select>
           </div>
           <div className="discovery-field">
-            <label htmlFor="discovery-age">Selected profile age</label>
-            <Input
-              id="discovery-age"
-              value={`${profile.age} years · ${profile.firstName}`}
-              readOnly
-              aria-describedby="discovery-help"
-            />
-          </div>
-          <div className="discovery-field">
             <label htmlFor="discovery-fee">Activity price</label>
             <select
               id="discovery-fee"
@@ -129,11 +121,12 @@ export function ExplorePage() {
               <option value="">Any price</option>
               <option value="free">Free</option>
               <option value="paid">Paid</option>
+              <option value="stipend">Stipend</option>
               <option value="low-cost">Low-cost · ৳1–৳300</option>
               {filters.fee &&
-                !["free", "paid", "low-cost"].includes(filters.fee) && (
-                  <option value={filters.fee}>Unknown price option</option>
-                )}
+                !["free", "paid", "stipend", "low-cost"].includes(
+                  filters.fee,
+                ) && <option value={filters.fee}>Unknown price option</option>}
             </select>
           </div>
           <div className="discovery-field">
@@ -168,10 +161,25 @@ export function ExplorePage() {
               onChange={(e) => update("to", e.target.value)}
             />
           </div>
+          <div className="discovery-field">
+            <label htmlFor="discovery-day">Day of the week</label>
+            <select
+              id="discovery-day"
+              value={filters.day}
+              onChange={(event) => update("day", event.target.value)}
+            >
+              <option value="">Any day</option>
+              {weekDays.map((day) => (
+                <option key={day}>{day}</option>
+              ))}
+            </select>
+          </div>
         </fieldset>
         <p id="discovery-help" className="discovery-help">
-          Age suitability follows the selected demo profile. Guardian
-          requirements still apply. Dates use Dhaka time.
+          {discoveryAge
+            ? `Showing matches for age ${discoveryAge}${ageOverride ? " (temporary age)" : ""}. Participation uses the profile’s actual age.`
+            : "Enter a guest age above to see matches."}{" "}
+          Dates use Dhaka time.
         </p>
         {error && (
           <p className="filter-error" role="alert">
@@ -200,24 +208,6 @@ export function ExplorePage() {
           </Button>
         ))}
       </div>
-      <label className="age-comparison-toggle">
-        <input
-          type="checkbox"
-          checked={includeOtherAges}
-          onChange={(e) => update("ages", e.target.checked ? "all" : "")}
-        />
-        Show all ages for comparison
-      </label>
-      <div className="discovery-explanation">
-        <strong>Why an activity might fit</strong>
-        <p>
-          Age eligibility always uses the active fictional profile. Other
-          matches use your filters and the interests of {profile.displayName}{" "}
-          (age {profile.age}, {profile.neighborhood}). Labels explain matching
-          age, interests, budget, or area. They are not an AI score or a
-          guardian approval.
-        </p>
-      </div>
       <div className="results-heading discovery-results">
         <p role="status">
           <strong>{results.length}</strong> sample{" "}
@@ -242,14 +232,25 @@ export function ExplorePage() {
             value={filters.sort || "date"}
             onChange={(e) => update("sort", e.target.value)}
           >
+            <option value="newest">Newest</option>
+            <option value="deadline">Registration deadline</option>
+            <option value="seats">Seats remaining</option>
             <option value="date">Date · soonest first</option>
             <option value="date-desc">Date · latest first</option>
             <option value="price">Price · low to high</option>
             <option value="price-desc">Price · high to low</option>
             {filters.sort &&
-              !["date", "date-desc", "price", "price-desc"].includes(
-                filters.sort,
-              ) && <option value={filters.sort}>Unknown sort option</option>}
+              ![
+                "date",
+                "date-desc",
+                "price",
+                "price-desc",
+                "newest",
+                "deadline",
+                "seats",
+              ].includes(filters.sort) && (
+                <option value={filters.sort}>Unknown sort option</option>
+              )}
           </select>
         </div>
       </div>
@@ -269,8 +270,10 @@ export function ExplorePage() {
           <Search size={30} />
           <h2>No activities found just yet.</h2>
           <p>
-            {error ||
-              "Try a wider date range, a different age or area, or clear your filters to explore all published samples."}
+            {!discoveryAge
+              ? "Enter a guest age above to browse sample activities."
+              : error ||
+                "Try a different keyword, browse by activity type, or clear your filters."}
           </p>
           <Button variant="outline" onClick={() => setParams({})}>
             Clear all filters

@@ -1,4 +1,15 @@
 import {
+  ageBracket,
+  ageOn,
+  canLogin,
+  demoPassword,
+  loginAccount,
+  registerAccount,
+  seedAccounts,
+  sessionAccount,
+  sessionDuration,
+} from "../src/lib/accounts.ts";
+import {
   mergeListings,
   parseListingForm,
   readListingChanges,
@@ -18,7 +29,6 @@ import {
   demoTeen,
   demoUser,
   demoGuardian,
-  demoProfiles,
 } from "../src/data/demo.ts";
 import {
   ageRange,
@@ -40,17 +50,7 @@ import {
   activityStorageKey,
   profileActivityStorageKey,
 } from "../src/lib/activity-state.ts";
-import {
-  isDemoRole,
-  readDemoRole,
-  writeDemoRole,
-  isDemoIdentity,
-  readDemoSelection,
-  writeDemoSelection,
-  discoveryProfile,
-  organizerInformation,
-  profileStorageKey,
-} from "../src/lib/demo-role.ts";
+import { organizerInformation } from "../src/lib/demo-role.ts";
 
 test("fictional fixtures are coherent and cover the requested content", () => {
   assert.equal(activities.length, 15);
@@ -131,56 +131,6 @@ test("age, fee, and dates use clear local formatting", () => {
   assert.equal(formatFee(0), "Free");
   assert.equal(formatFee(650), "৳650");
   assert.equal(formatDate("2027-01-08T23:00:00Z"), "9 Jan");
-});
-
-test("demo role persistence handles invalid, hostile, and unavailable storage", () => {
-  for (const value of [
-    null,
-    undefined,
-    "",
-    "owner",
-    "__proto__",
-    "toString",
-    {},
-    5,
-  ])
-    assert.equal(isDemoRole(value), false);
-  for (const role of ["participant", "guardian", "organizer", "admin"])
-    assert.equal(isDemoRole(role), true);
-  assert.equal(readDemoRole({ getItem: () => "guardian" }), "guardian");
-  assert.equal(readDemoRole({ getItem: () => "__proto__" }), "participant");
-  assert.equal(
-    readDemoRole({
-      getItem: () => {
-        throw Error("storage denied");
-      },
-    }),
-    "participant",
-  );
-  assert.equal(
-    writeDemoRole(
-      {
-        setItem: () => {
-          throw Error("quota exceeded");
-        },
-      },
-      "admin",
-    ),
-    false,
-  );
-  let written = "";
-  assert.equal(
-    writeDemoRole(
-      {
-        setItem: (_key, value) => {
-          written = value;
-        },
-      },
-      "organizer",
-    ),
-    true,
-  );
-  assert.equal(written, "organizer");
 });
 
 test("age, date, price, and budget filters compose with inclusive boundaries", () => {
@@ -400,41 +350,15 @@ test("collection storage validates malformed data and handles blocked storage", 
   );
 });
 
-test("all four demo identities resolve the requested ages and guardian-managed child", () => {
-  const base = {
-    identity: "adult" as const,
-    activeChildId: demoChild.id,
-    shareAdultDetails: false,
-  };
-  assert.equal(discoveryProfile({ ...base, identity: "child" }).age, 10);
-  assert.equal(discoveryProfile({ ...base, identity: "teen" }).age, 16);
-  assert.equal(discoveryProfile(base).age, 21);
-  assert.equal(
-    discoveryProfile({ ...base, identity: "guardian" }).id,
-    demoChild.id,
-  );
-  assert.equal(
-    discoveryProfile({
-      ...base,
-      identity: "guardian",
-      activeChildId: demoTeen.id,
-    }).id,
-    demoTeen.id,
-  );
-  assert.equal(
-    discoveryProfile({
-      ...base,
-      identity: "guardian",
-      activeChildId: demoUser.id,
-    }).id,
-    demoChild.id,
-  );
-  assert.ok(demoGuardian.age >= 18);
-  assert.ok(
-    demoGuardian.dependentIds.every((id) =>
-      demoProfiles.some((p) => p.id === id && p.age < 18),
-    ),
-  );
+test("seeded demo identities match age and independent login rules", () => {
+  const child = seedAccounts.find((person) => person.id === demoChild.id)!;
+  const teen = seedAccounts.find((person) => person.id === demoTeen.id)!;
+  assert.equal(child.age, 10);
+  assert.equal(child.guardianId, demoGuardian.id);
+  assert.equal(canLogin(child), false);
+  assert.equal(teen.age, 16);
+  assert.equal(teen.guardianId, undefined);
+  assert.equal(canLogin(teen), true);
   for (const [person, count] of [
     [demoChild, 3],
     [demoTeen, 8],
@@ -467,7 +391,7 @@ test("eligibility explains both boundaries and guardian accompaniment separately
 });
 
 test("organizer previews minimize information at the 13 and 18 age boundaries", () => {
-  const child = organizerInformation(demoChild, true, demoGuardian);
+  const child = organizerInformation(demoChild, demoGuardian);
   assert.deepEqual(
     child.fields.map(([label]) => label),
     [
@@ -488,7 +412,6 @@ test("organizer previews minimize information at the 13 and 18 age boundaries", 
         email: "teen@example.invalid",
         phone: "DO NOT SHARE",
       },
-      true,
       demoGuardian,
     );
     assert.deepEqual(teen.fields, [
@@ -496,78 +419,26 @@ test("organizer previews minimize information at the 13 and 18 age boundaries", 
       ["Age", String(age)],
     ]);
   }
-  const twelve = organizerInformation(
-    { ...demoChild, age: 12 },
-    false,
-    demoGuardian,
-  );
+  const twelve = organizerInformation({ ...demoChild, age: 12 }, demoGuardian);
   assert.ok(twelve.fields.some(([label]) => label === "Guardian email"));
   const adult = { ...demoUser, age: 18 };
-  assert.deepEqual(organizerInformation(adult, false, demoGuardian).fields, []);
-  assert.deepEqual(organizerInformation(adult, true, demoGuardian).fields, [
+  assert.deepEqual(organizerInformation(adult, demoGuardian).fields, [
     ["Name", adult.displayName],
     ["Email", adult.email],
     ["Phone", adult.phone],
   ]);
   assert.deepEqual(
-    organizerInformation({ ...adult, email: undefined, phone: undefined }, true)
+    organizerInformation({ ...adult, email: undefined, phone: undefined })
       .fields,
     [["Name", adult.displayName]],
   );
   assert.match(
-    organizerInformation(demoChild, false).fields.at(-1)![1],
+    organizerInformation(demoChild).fields.at(-1)![1],
     /guardian contact is needed/,
   );
   assert.ok(demoGuardian.email.endsWith(".invalid"));
   assert.ok(demoUser.email?.endsWith(".invalid"));
   assert.match(demoGuardian.phone, /XXX/);
-});
-
-test("profile selection persists, validates linked minors, and defaults sharing to off", () => {
-  const values = new Map<string, string>();
-  const storage = {
-    getItem: (key: string) => values.get(key) ?? null,
-    setItem: (key: string, value: string) => {
-      values.set(key, value);
-    },
-  };
-  const selection = {
-    identity: "guardian" as const,
-    activeChildId: demoTeen.id,
-    shareAdultDetails: true,
-  };
-  assert.equal(writeDemoSelection(storage, selection), true);
-  assert.deepEqual(readDemoSelection(storage), selection);
-  values.set(
-    profileStorageKey,
-    JSON.stringify({
-      identity: "__proto__",
-      activeChildId: demoUser.id,
-      shareAdultDetails: "true",
-    }),
-  );
-  assert.deepEqual(readDemoSelection(storage), {
-    identity: "adult",
-    activeChildId: demoChild.id,
-    shareAdultDetails: false,
-  });
-  values.set(profileStorageKey, "{");
-  assert.equal(readDemoSelection(storage).identity, "adult");
-  for (const value of ["__proto__", "toString", null, {}, "organizer"])
-    assert.equal(isDemoIdentity(value), false);
-  for (const value of ["child", "teen", "adult", "guardian"])
-    assert.equal(isDemoIdentity(value), true);
-  assert.equal(
-    writeDemoSelection(
-      {
-        setItem: () => {
-          throw Error("denied");
-        },
-      },
-      selection,
-    ),
-    false,
-  );
 });
 
 test("collections are isolated per profile and Prompt 2 data migrates only to the adult", () => {
@@ -617,7 +488,7 @@ test("organizer submissions move through review and only published listings ente
     endsAt: "2030-02-02T13:00",
     registrationDeadline: "2030-02-03T09:00",
     minAge: "8",
-    fee: "0",
+    costType: "Free",
     capacity: "10",
     organizerDetails: "Sample art group",
   }))
@@ -626,7 +497,7 @@ test("organizer submissions move through review and only published listings ente
   form.set("registrationDeadline", "2030-02-01T09:00");
   form.set("maxAge", "7");
   assert.match(parseListingForm(form).error!, /maximum/);
-  form.delete("maxAge");
+  form.set("maxAge", "21");
   const pending = parseListingForm(form).activity!;
   assert.equal(pending.publicationState, "pending");
   assert.equal(pending.startsAt, "2030-02-02T11:00:00+06:00");
@@ -663,4 +534,129 @@ test("organizer submissions move through review and only published listings ente
     ids,
   );
   assert.deepEqual(collection.state.interestedIds, [pending.id]);
+});
+
+test("WBS demo registration and sessions enforce age, duplicate email, and seven days of inactivity", () => {
+  assert.equal(ageOn("2013-12-10", "2026-12-09"), 12);
+  assert.equal(ageOn("2013-12-09", "2026-12-09"), 13);
+  assert.equal(ageOn("2012-02-30", "2026-12-09"), null);
+  assert.deepEqual([12, 13, 17, 18].map(ageBracket), [
+    "Child",
+    "Teen",
+    "Teen",
+    "Adult",
+  ]);
+  const adult = seedAccounts.find((account) => account.id === demoUser.id)!;
+  const now = Date.now();
+  const active = { accountId: adult.id, lastActive: now - sessionDuration + 1 };
+  assert.equal(sessionAccount(seedAccounts, active, now), adult);
+  assert.equal(
+    sessionAccount(
+      seedAccounts,
+      { ...active, lastActive: active.lastActive - 1 },
+      now,
+    ),
+    undefined,
+  );
+  assert.equal(
+    loginAccount([{ ...adult, suspended: true }], adult.email!, demoPassword),
+    undefined,
+  );
+  assert.equal(
+    loginAccount(seedAccounts, adult.email!, "another-demo-password"),
+    undefined,
+  );
+  assert.equal(
+    loginAccount(seedAccounts, adult.email!.toUpperCase(), demoPassword),
+    adult,
+  );
+  const form = new FormData();
+  for (const [key, value] of Object.entries({
+    name: "Fictional Account",
+    email: adult.email!.toUpperCase(),
+    role: "participant",
+    dateOfBirth: "2000-01-01",
+    password: demoPassword,
+    phone: "01XXX-000-401",
+  }))
+    form.set(key, value);
+  assert.match(registerAccount(form, seedAccounts).error!, /already uses/);
+  form.set("email", "new-fictional@example.invalid");
+  assert.equal(
+    registerAccount(form, seedAccounts).account?.role,
+    "participant",
+  );
+});
+
+test("WBS discovery sorts with deadline tie-breaks and combines stipend and weekday", () => {
+  const base = activities.find(
+    (activity) => activity.id === "dhanmondi-photo",
+  )!;
+  const template = {
+    ...base,
+    startsAt: "2027-02-03T10:00:00+06:00",
+    costType: "Stipend" as const,
+    fee: 0,
+  };
+  const listings = [
+    {
+      ...template,
+      id: "second",
+      availableSeats: 2,
+      submittedAt: "2026-12-05",
+      registrationDeadline: "2027-02-01T10:00:00+06:00",
+    },
+    {
+      ...template,
+      id: "first",
+      availableSeats: 4,
+      submittedAt: "2026-12-06",
+      registrationDeadline: "2027-02-01T10:00:00+06:00",
+    },
+    {
+      ...template,
+      id: "nearest",
+      availableSeats: 1,
+      submittedAt: "2026-12-04",
+      registrationDeadline: "2027-01-31T10:00:00+06:00",
+    },
+    {
+      ...template,
+      id: "missing",
+      availableSeats: 3,
+      submittedAt: "2026-12-07",
+      registrationDeadline: undefined,
+    },
+  ];
+  const filtered = (sort: string) =>
+    filterActivities(listings, {
+      category: base.categoryId,
+      neighborhood: base.neighborhood,
+      age: String(base.minAge),
+      day: "Wednesday",
+      fee: "stipend",
+      sort,
+    }).map((activity) => activity.id);
+  assert.deepEqual(filtered("deadline"), [
+    "nearest",
+    "first",
+    "second",
+    "missing",
+  ]);
+  assert.deepEqual(filtered("newest"), [
+    "missing",
+    "first",
+    "second",
+    "nearest",
+  ]);
+  assert.deepEqual(filtered("seats"), [
+    "first",
+    "missing",
+    "second",
+    "nearest",
+  ]);
+  assert.equal(
+    filterActivities(listings, { fee: "stipend", day: "Thursday" }).length,
+    0,
+  );
 });

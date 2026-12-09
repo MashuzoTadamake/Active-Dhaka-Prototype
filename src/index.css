@@ -1545,6 +1545,16 @@ main:focus {
 .workspace-stats > div:last-child {
   border-right: 0;
 }
+.listing-status-stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  row-gap: 14px;
+}
+.listing-status-stats > div:nth-child(3n + 1) {
+  padding-left: 0;
+}
+.listing-status-stats > div:nth-child(3n) {
+  border-right: 0;
+}
 .workspace-stats svg {
   display: none;
 }
@@ -3257,4 +3267,26 @@ td [class*="rounded-full"] {
   .workflow-fields {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.account-panel {
+  margin-top: 18px;
+  max-width: 760px;
+}
+.profile-switch-field input {
+  width: 135px;
+  min-height: 40px;
+  border: 1px solid var(--input);
+  border-radius: 8px;
+  background: var(--card);
+  padding: 8px 12px;
+  color: var(--foreground);
+}
+
+.listing-cover-preview {
+  width: min(100%, 20rem);
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  margin-bottom: 0.5rem;
+  border-radius: 0.75rem;
 }

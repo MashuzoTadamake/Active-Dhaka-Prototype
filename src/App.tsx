@@ -1,4 +1,5 @@
 import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { AccountsPage } from "@/pages/accounts";
 import { DemoProvider } from "@/components/demo-context";
 import { Layout } from "@/components/layout";
 import { DashboardLayout } from "@/components/dashboard-layout";
@@ -18,6 +19,11 @@ export default function App() {
         <Routes>
           <Route element={<Layout />}>
             <Route index element={<HomePage />} />
+            <Route path="login" element={<AccountsPage key="login" />} />
+            <Route
+              path="register"
+              element={<AccountsPage key="register" registration />}
+            />
             <Route path="explore" element={<ExplorePage />} />
             <Route
               path="activities/:activityId"

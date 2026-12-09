@@ -1,30 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  Link,
-  NavLink,
-  Outlet,
-  useLocation,
-  useNavigate,
-} from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   ArrowDownLeft,
   ArrowUpRight,
-  ChevronDown,
   Compass,
-  FlaskConical,
   UsersRound,
   Menu,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useDemo } from "./demo-context";
-import {
-  isDemoRole,
-  roleLabels,
-  isDemoIdentity,
-  identityLabels,
-} from "@/lib/demo-role";
-import { demoGuardian, demoProfiles } from "@/data/demo";
 import type { DemoRole } from "@/types";
 
 export const roleRoutes: Record<DemoRole, string> = {
@@ -55,89 +40,81 @@ export function Brand({ light = false }: { light?: boolean }) {
   );
 }
 
-function RoleSwitcher() {
-  const { role, setRole } = useDemo();
-  const navigate = useNavigate();
-  return (
-    <div className="role-switcher">
-      <FlaskConical size={14} aria-hidden="true" />
-      <label htmlFor="demo-role">Demo view:</label>
-      <div className="select-wrap">
-        <select
-          id="demo-role"
-          value={role}
-          onChange={(event) => {
-            if (isDemoRole(event.target.value)) {
-              setRole(event.target.value);
-              navigate(roleRoutes[event.target.value]);
-            }
-          }}
-        >
-          {Object.entries(roleLabels).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <ChevronDown size={13} aria-hidden="true" />
-      </div>
-    </div>
-  );
-}
-
 function ProfileSwitcher() {
-  const { identity, setIdentity, profile, activeChildId, setActiveChild } =
-    useDemo();
+  const {
+    account,
+    role,
+    profile,
+    activeChildId,
+    childProfiles,
+    setActiveChild,
+    ageOverride,
+    setAgeOverride,
+  } = useDemo();
   return (
     <div className="profile-preview-bar">
       <div className="site-container profile-preview-inner">
         <div className="profile-preview-title">
           <UsersRound size={20} />
           <div>
-            <strong>Fictional demo profiles</strong>
-            <span>No real accounts or secure permissions</span>
+            <strong>{account ? profile.displayName : "Guest discovery"}</strong>
+            <span>
+              {account
+                ? `Fictional profile · age ${profile.age}`
+                : "Enter an age to see suitable activities"}
+            </span>
           </div>
         </div>
-        <div className="profile-switch-field">
-          <label htmlFor="demo-identity">Demo profile</label>
-          <select
-            id="demo-identity"
-            value={identity}
-            onChange={(e) => {
-              if (isDemoIdentity(e.target.value)) setIdentity(e.target.value);
-            }}
-          >
-            {Object.entries(identityLabels).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
-        {identity === "guardian" && (
+        {role === "guardian" && (
           <div className="profile-switch-field">
             <label htmlFor="active-child">Exploring for</label>
             <select
               id="active-child"
               value={activeChildId}
-              onChange={(e) => setActiveChild(e.target.value)}
+              onChange={(event) => setActiveChild(event.target.value)}
             >
-              {demoProfiles
-                .filter((p) => demoGuardian.dependentIds.includes(p.id))
-                .map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.firstName} · age {p.age}
-                  </option>
-                ))}
+              <option value="">Yourself</option>
+              {childProfiles.map((child) => (
+                <option key={child.id} value={child.id}>
+                  {child.firstName} · age {child.age}
+                </option>
+              ))}
             </select>
           </div>
         )}
-        <Link className="text-link profile-manage-link" to="/profile">
-          {identity === "guardian"
-            ? `Manage ${profile.firstName}’s profile`
-            : "View profile & privacy"}
-          <ArrowUpRight size={15} />
-        </Link>
+        <div className="profile-switch-field">
+          <label htmlFor="temporary-age">
+            {account ? "Temporary age override" : "Guest age"}
+          </label>
+          <input
+            id="temporary-age"
+            type="number"
+            min="0"
+            max="120"
+            inputMode="numeric"
+            value={ageOverride}
+            placeholder={account ? String(profile.age) : "Enter age"}
+            onChange={(event) => setAgeOverride(event.target.value)}
+          />
+          {ageOverride &&
+            (!/^\d+$/.test(ageOverride) || Number(ageOverride) > 120) && (
+              <small role="status">Enter a whole age from 0 to 120.</small>
+            )}
+        </div>
+        {account && ageOverride && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setAgeOverride("")}
+          >
+            Use profile age
+          </Button>
+        )}
+        {account && (
+          <Link className="text-link profile-manage-link" to="/profile">
+            View profile <ArrowUpRight size={15} />
+          </Link>
+        )}
       </div>
     </div>
   );
@@ -152,7 +129,7 @@ const navigation = [
 export function Layout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
-  const { role, storageNotice, activityNotice } = useDemo();
+  const { role, account, storageNotice, activityNotice } = useDemo();
   const menuButton = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   const previousPath = useRef(location.pathname);
@@ -170,6 +147,8 @@ export function Layout() {
       "/profile": "Profile & guardian dashboard",
       "/organizer": "Organizer dashboard",
       "/admin": "Admin dashboard",
+      "/login": "Demo login",
+      "/register": "Create demo account",
     };
     document.title = `${titles[location.pathname] ?? (location.pathname.startsWith("/activities/") ? "Activity details" : "Page not found")} | Active Dhaka`;
   }, [location.pathname]);
@@ -187,7 +166,9 @@ export function Layout() {
               An academic prototype with fictional listings.
             </span>
           </p>
-          <RoleSwitcher />
+          <Link className="text-link" to="/login">
+            {account ? "Demo session" : "Demo login"}
+          </Link>
         </div>
       </div>
       <header
@@ -213,8 +194,8 @@ export function Layout() {
               <Link to="/profile">My profile</Link>
             </Button>
             <Button asChild className="dashboard-link">
-              <Link to={roleRoutes[role]}>
-                My dashboard <ArrowUpRight />
+              <Link to={role ? roleRoutes[role] : "/login"}>
+                {account ? "My dashboard" : "Log in"} <ArrowUpRight />
               </Link>
             </Button>
             <Button

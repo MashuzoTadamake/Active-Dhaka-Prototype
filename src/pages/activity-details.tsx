@@ -11,13 +11,13 @@ import {
   ShieldCheck,
   Users,
 } from "lucide-react";
-import { organizers } from "@/data/demo";
+import { listingStatus } from "@/lib/listings";
 import {
   ageRange,
   activityEligibility,
   categoryLabels,
   formatDate,
-  formatFee,
+  costLabel,
   registrationStatus,
 } from "@/lib/activities";
 import { Badge } from "@/components/ui/badge";
@@ -35,11 +35,27 @@ export function ActivityDetailsPage() {
   const exploreSearch =
     typeof state?.exploreSearch === "string" ? `?${state.exploreSearch}` : "";
   const [previewOpen, setPreviewOpen] = useState(false);
-  const { profile, activities } = useDemo();
+  const {
+    profile,
+    activities,
+    catalog,
+    organizers,
+    account,
+    leadsFor,
+    discoveryAge,
+  } = useDemo();
   useEffect(() => setPreviewOpen(false), [profile.id, activityId]);
-  const activity = activities.find(
-    (a) => a.id === activityId && a.publicationState === "published",
-  );
+  const candidate = catalog.find((item) => item.id === activityId);
+  const canReview =
+    account &&
+    (account.role === "admin" || account.id === candidate?.organizerId);
+  const activity = canReview
+    ? candidate
+    : activities.find(
+        (item) =>
+          item.id === activityId &&
+          ["published", "closed"].includes(item.publicationState),
+      );
   if (!activity)
     return (
       <div className="site-container page-content">
@@ -49,11 +65,25 @@ export function ActivityDetailsPage() {
         />
       </div>
     );
+  const duration = Math.round(
+    (Date.parse(activity.endsAt) - Date.parse(activity.startsAt)) / 60_000,
+  );
   const organizer = organizers.find((o) => o.id === activity.organizerId);
-  const eligibility = activityEligibility(activity, profile);
+  const eligibility = activityEligibility(
+    activity,
+    account
+      ? profile
+      : { ...profile, age: discoveryAge ? Number(discoveryAge) : -1 },
+  );
   const status =
-    registrationStatus(activity) ||
-    (!eligibility.eligible ? eligibility.reason : "");
+    (activity.publicationState !== "published"
+      ? listingStatus(activity.publicationState)
+      : registrationStatus(activity)) ||
+    (!account && !discoveryAge
+      ? "Enter a guest age above to check eligibility."
+      : !eligibility.eligible
+        ? eligibility.reason
+        : "");
   return (
     <div className="site-container page-content">
       <Link
@@ -66,6 +96,11 @@ export function ActivityDetailsPage() {
       <div className="detail-heading">
         <Badge>{categoryLabels[activity.categoryId]}</Badge>
         <h1>{activity.title}</h1>
+        <Badge>
+          {status && registrationStatus(activity)
+            ? registrationStatus(activity)
+            : listingStatus(activity.publicationState)}
+        </Badge>
         <p>
           <MapPin size={16} />
           {activity.neighborhood || "Area not provided"}, Dhaka <span>·</span>{" "}
@@ -81,9 +116,7 @@ export function ActivityDetailsPage() {
             alt={activity.imageAlt}
             lazy={false}
           />
-          <p className="image-note">
-            Illustrative stock photography. This is not a real event or venue.
-          </p>
+          <p className="image-note">Cover image for a fictional listing.</p>
           <section className="detail-section">
             <h2>A little about this activity</h2>
             <p>
@@ -170,6 +203,12 @@ export function ActivityDetailsPage() {
                   <div>
                     <h3>{organizer.name}</h3>
                     <p>
+                      {organizer.type}
+                      {organizer.phone
+                        ? ` · ${organizer.phone} · Fictional phone`
+                        : ""}
+                    </p>
+                    <p>
                       <ShieldCheck size={14} />
                       {organizer.verificationStatus === "verified"
                         ? "Sample verified status"
@@ -180,7 +219,7 @@ export function ActivityDetailsPage() {
                   </div>
                 </div>
                 <p>
-                  {activity.organizerDetails ?? organizer.description} Based in{" "}
+                  {activity.organizerDetails || organizer.description} Based in{" "}
                   {organizer.neighborhood}. Verification is a display state and
                   has not been checked in real life.
                 </p>
@@ -263,14 +302,20 @@ export function ActivityDetailsPage() {
                   )}
                 </dd>
               </div>
+              <div>
+                <Clock3 size={18} />
+                <dt>Duration</dt>
+                <dd>{duration} minutes</dd>
+              </div>
+              <div>
+                <Users size={18} />
+                <dt>Interested profiles</dt>
+                <dd>{leadsFor(activity.id).length}</dd>
+              </div>
             </dl>
             <div className="detail-price">
-              <strong>{formatFee(activity.fee)}</strong>
-              <span>
-                {activity.fee === 0
-                  ? "No fee in this sample"
-                  : "per person · fictional fee"}
-              </span>
+              <strong>{costLabel(activity)}</strong>
+              <span>Fictional cost</span>
             </div>
             <ActivityActions activity={activity} />
             {eligibility.guardianNotice && (
@@ -281,7 +326,7 @@ export function ActivityDetailsPage() {
             {status && <p className="registration-status">{status}</p>}
             <Button
               className="w-full"
-              disabled={Boolean(status)}
+              disabled={!account || Boolean(status)}
               aria-expanded={previewOpen}
               aria-controls="registration-preview"
               onClick={() => setPreviewOpen(!previewOpen)}

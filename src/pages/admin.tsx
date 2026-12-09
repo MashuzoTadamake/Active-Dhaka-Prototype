@@ -5,12 +5,16 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DemoNote, PageHeading } from "@/components/page-parts";
-import { organizers } from "@/data/demo";
+import { categories } from "@/data/demo";
+import { ageBracket } from "@/lib/accounts";
+import { listingStatus } from "@/lib/listings";
+import { ActivityImage } from "@/components/activity-image";
+import { Input } from "@/components/ui/input";
 import {
   ageRange,
   categoryLabels,
   formatDate,
-  formatFee,
+  costLabel,
 } from "@/lib/activities";
 import type { Activity } from "@/types";
 
@@ -18,6 +22,8 @@ const queues = [
   ["pending", "Pending submission queue"],
   ["published", "Approved listings"],
   ["rejected", "Rejected listings"],
+  ["closed", "Closed listings"],
+  ["deactivated", "Deactivated listings"],
   ["draft", "Draft listings"],
 ] as const;
 
@@ -29,6 +35,7 @@ function ListingReview({
   onDecision: (decision: "published" | "rejected", reason?: string) => void;
 }) {
   const [error, setError] = useState("");
+  const { organizers } = useDemo();
   function reject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const reason = String(
@@ -56,13 +63,16 @@ function ListingReview({
                 (organizer) => organizer.id === activity.organizerId,
               )?.name
             }{" "}
-            · {activity.neighborhood}
+            · {categoryLabels[activity.categoryId]} · Submitted{" "}
+            {activity.submittedAt
+              ? formatDate(activity.submittedAt, { year: "numeric" })
+              : "date unavailable"}
           </p>
         </div>
         <Badge
           className={`status-${activity.publicationState} workflow-status`}
         >
-          {activity.publicationState}
+          {listingStatus(activity.publicationState)}
         </Badge>
       </div>
       {activity.reviewNote && (
@@ -72,10 +82,15 @@ function ListingReview({
       )}
       <details className="workflow-details">
         <summary>Review listing details</summary>
+        <ActivityImage
+          src={activity.image}
+          alt="Listing cover"
+          className="listing-cover-preview"
+        />
         <p>{activity.description}</p>
         <dl className="workflow-facts">
           <div>
-            <dt>Category</dt>
+            <dt>Activity type</dt>
             <dd>{categoryLabels[activity.categoryId]}</dd>
           </div>
           <div>
@@ -107,12 +122,12 @@ function ListingReview({
             </dd>
           </div>
           <div>
-            <dt>Fee</dt>
-            <dd>{formatFee(activity.fee)}</dd>
+            <dt>Cost</dt>
+            <dd>{costLabel(activity)}</dd>
           </div>
           <div>
-            <dt>Capacity</dt>
-            <dd>{activity.capacity ?? "Not provided"}</dd>
+            <dt>Seats remaining</dt>
+            <dd>{activity.availableSeats ?? "Not provided"}</dd>
           </div>
           <div>
             <dt>Organizer details</dt>
@@ -132,7 +147,6 @@ function ListingReview({
               <textarea
                 name="reason"
                 placeholder="Explain what needs to change"
-                required
                 maxLength={600}
                 rows={2}
               />
@@ -163,9 +177,21 @@ function ListingReview({
 }
 
 export function AdminPage() {
-  const { activities, moderateListing } = useDemo();
+  const { catalog: activities, role, organizers, moderateListing } = useDemo();
   const [queue, setQueue] = useState<Activity["publicationState"]>("pending");
   const [notice, setNotice] = useState("");
+  if (role !== "admin")
+    return (
+      <>
+        <PageHeading
+          title="Admin dashboard"
+          description="Log in as the demo administrator to review submissions and accounts."
+        />
+        <Button asChild>
+          <Link to="/login">Go to demo login</Link>
+        </Button>
+      </>
+    );
   const listings = activities.filter(
     (activity) => activity.publicationState === queue,
   );
@@ -176,10 +202,10 @@ export function AdminPage() {
         description="Review fictional submissions and decide what appears in public discovery."
       />
       <DemoNote>
-        Demo Mode · Everyone can open this workspace for the presentation.
+        Demo Mode · This workspace uses a simulated administrator account.
         Decisions change the listing in this browser.
       </DemoNote>
-      <div className="workspace-stats">
+      <div className="workspace-stats listing-status-stats">
         {queues.map(([status, label]) => (
           <div key={status}>
             <strong>
@@ -233,6 +259,8 @@ export function AdminPage() {
           ))}
         </div>
       </section>
+      <AccountManagement />
+      <PlatformStatistics />
       <section className="dashboard-section">
         <h2>Organizer verification preview</h2>
         <div className="organizer-list">
@@ -250,5 +278,262 @@ export function AdminPage() {
         </div>
       </section>
     </>
+  );
+}
+
+function AccountManagement() {
+  const { accounts, account, audit, setSuspended } = useDemo();
+  const [search, setSearch] = useState("");
+  const [role, setRole] = useState("");
+  const [status, setStatus] = useState("");
+  const filtered = accounts.filter(
+    (person) =>
+      (!role ||
+        (role === "user"
+          ? person.role !== "organizer" && person.role !== "admin"
+          : person.role === role)) &&
+      (!status || Boolean(person.suspended) === (status === "suspended")) &&
+      `${person.displayName} ${person.email ?? ""} ${person.organization?.name ?? ""}`
+        .toLowerCase()
+        .includes(search.trim().toLowerCase()),
+  );
+  return (
+    <section className="dashboard-section">
+      <h2>Account management</h2>
+      <div className="workflow-fields">
+        <label>
+          Search accounts
+          <Input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Name or email"
+          />
+        </label>
+        <div className="workflow-select">
+          <label htmlFor="account-filter-role">Account group</label>
+          <select
+            id="account-filter-role"
+            value={role}
+            onChange={(event) => setRole(event.target.value)}
+          >
+            <option value="">All accounts</option>
+            <option value="user">Users</option>
+            <option value="organizer">Organizers</option>
+            <option value="admin">Administrators</option>
+          </select>
+        </div>
+        <div className="workflow-select">
+          <label htmlFor="account-filter-status">Account status</label>
+          <select
+            id="account-filter-status"
+            value={status}
+            onChange={(event) => setStatus(event.target.value)}
+          >
+            <option value="">All statuses</option>
+            <option value="active">Active</option>
+            <option value="suspended">Suspended</option>
+          </select>
+        </div>
+      </div>
+      <div className="workflow-list">
+        <p role="status">{filtered.length} matching accounts</p>
+        {!filtered.length && (
+          <p>
+            No matching accounts. Try a different name or clear the filters.
+          </p>
+        )}
+        {filtered.map((person) => (
+          <Card className="workflow-panel" key={person.id}>
+            <details className="workflow-details">
+              <summary>
+                {person.displayName} ·{" "}
+                {person.suspended ? "Suspended" : "Active"}
+              </summary>
+              <dl className="workflow-facts">
+                <div>
+                  <dt>Email</dt>
+                  <dd>{person.email ?? "No independent login"}</dd>
+                </div>
+                <div>
+                  <dt>Area</dt>
+                  <dd>{person.neighborhood}</dd>
+                </div>
+                <div>
+                  <dt>Account type</dt>
+                  <dd>{person.guardianId ? "Managed child" : person.role}</dd>
+                </div>
+                <div>
+                  <dt>Age bracket</dt>
+                  <dd>{ageBracket(person.age)}</dd>
+                </div>
+                {person.organization && (
+                  <div>
+                    <dt>Organization</dt>
+                    <dd>{person.organization.name}</dd>
+                  </div>
+                )}
+              </dl>
+              {person.id !== account?.id && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    const action = person.suspended ? "Reactivate" : "Suspend";
+                    if (
+                      window.confirm(
+                        `${action} ${person.displayName}’s demo account?`,
+                      )
+                    )
+                      setSuspended(person.id, !person.suspended);
+                  }}
+                >
+                  {person.suspended ? "Reactivate account" : "Suspend account"}
+                </Button>
+              )}
+            </details>
+          </Card>
+        ))}
+      </div>
+      <Card className="workflow-panel">
+        <h3>Simulated audit history</h3>
+        {audit.length ? (
+          <ul className="workflow-list">
+            {[...audit].reverse().map((entry, index) => (
+              <li key={index}>
+                {entry.administrator}{" "}
+                {entry.suspended ? "suspended" : "reactivated"}{" "}
+                {accounts.find((person) => person.id === entry.accountId)
+                  ?.displayName ?? "an account"}{" "}
+                ·{" "}
+                {formatDate(entry.at, {
+                  year: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>No account changes yet.</p>
+        )}
+      </Card>
+    </section>
+  );
+}
+
+function PlatformStatistics() {
+  const { accounts, catalog, leadsFor } = useDemo();
+  const users = accounts.filter(
+    (person) => person.role !== "organizer" && person.role !== "admin",
+  );
+  const areas = Array.from(
+    new Set(catalog.map((listing) => listing.neighborhood)),
+  ).sort();
+  const interest = catalog.map((listing) => ({
+    listing,
+    leads: leadsFor(listing.id),
+  }));
+  const brackets = ["Child", "Teen", "Adult"];
+  return (
+    <section className="dashboard-section">
+      <h2>Platform statistics</h2>
+      <div className="workspace-stats">
+        <div>
+          <strong>{users.length}</strong>
+          <span>Total users</span>
+        </div>
+        <div>
+          <strong>
+            {accounts.filter((person) => person.role === "organizer").length}
+          </strong>
+          <span>Organizers</span>
+        </div>
+        <div>
+          <strong>{catalog.length}</strong>
+          <span>Total listings</span>
+        </div>
+        <div>
+          <strong>
+            {interest.reduce((count, entry) => count + entry.leads.length, 0)}
+          </strong>
+          <span>Interests recorded</span>
+        </div>
+      </div>
+      <Card className="workflow-panel">
+        <h3>Users and most popular activity type by age bracket</h3>
+        <dl className="workflow-facts">
+          {brackets.map((bracket) => {
+            const popularity = categories
+              .map((type) => ({
+                name: type.name,
+                count: interest
+                  .filter((entry) => entry.listing.categoryId === type.id)
+                  .reduce(
+                    (sum, entry) =>
+                      sum +
+                      entry.leads.filter(
+                        (lead) => ageBracket(lead.person.age) === bracket,
+                      ).length,
+                    0,
+                  ),
+              }))
+              .sort((a, b) => b.count - a.count);
+            const top = popularity[0]?.count;
+            return (
+              <div key={bracket}>
+                <dt>{bracket}</dt>
+                <dd>
+                  {
+                    users.filter((person) => ageBracket(person.age) === bracket)
+                      .length
+                  }{" "}
+                  users
+                </dd>
+                <dd>
+                  {top
+                    ? popularity
+                        .filter((type) => type.count === top)
+                        .map((type) => type.name)
+                        .join(", ")
+                    : "No recorded interest"}
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
+      </Card>
+      <Card className="workflow-panel">
+        <h3>Listings by activity type</h3>
+        <dl className="workflow-facts">
+          {categories.map((type) => (
+            <div key={type.id}>
+              <dt>{type.name}</dt>
+              <dd>
+                {
+                  catalog.filter((listing) => listing.categoryId === type.id)
+                    .length
+                }
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </Card>
+      <Card className="workflow-panel">
+        <h3>Listings by area</h3>
+        <dl className="workflow-facts">
+          {areas.map((area) => (
+            <div key={area}>
+              <dt>{area}</dt>
+              <dd>
+                {
+                  catalog.filter((listing) => listing.neighborhood === area)
+                    .length
+                }
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </Card>
+    </section>
   );
 }

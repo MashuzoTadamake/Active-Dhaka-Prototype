@@ -26,6 +26,7 @@ import {
   categoryLabels,
   filterActivities,
   lowCostLimit,
+  registrationStatus,
 } from "@/lib/activities";
 import type { CategoryId } from "@/types";
 
@@ -36,12 +37,15 @@ const categoryIcons = {
   volunteering: HeartHandshake,
   outdoors: Leaf,
   community: Users,
+  internship: BookOpen,
+  career: Compass,
+  competition: Sparkles,
 };
 export function HomePage() {
   const [query, setQuery] = useState("");
   const [neighborhood, setNeighborhood] = useState("");
   const navigate = useNavigate();
-  const { profile, activities } = useDemo();
+  const { activities, discoveryAge } = useDemo();
   const neighborhoods = [
     ...new Set(
       activities
@@ -49,7 +53,12 @@ export function HomePage() {
         .map((a) => a.neighborhood),
     ),
   ].sort();
-  const published = filterActivities(activities, { age: String(profile.age) });
+  const published = discoveryAge
+    ? filterActivities(
+        activities.filter((activity) => !registrationStatus(activity)),
+        { age: discoveryAge, sort: "deadline" },
+      )
+    : [];
   const freeActivities = filterActivities(published, { fee: "free" }).slice(
     0,
     3,
@@ -203,15 +212,23 @@ export function HomePage() {
             <div>
               <h2>Your next good plan starts here.</h2>
               <p>
-                Age-suitable ideas for {profile.firstName} ({profile.age}). All
-                listings are demonstration content.
+                {discoveryAge
+                  ? `Age ${discoveryAge} matches, ordered by the nearest registration deadline.`
+                  : "Enter a guest age to see suitable activities."}
               </p>
             </div>
-            <Link className="text-link" to="/explore">
+            <Link className="text-link" to="/explore?sort=deadline">
               View all activities <ArrowUpRight size={17} />
             </Link>
           </div>
           <div className="activity-grid">
+            {published.length === 0 && (
+              <p className="profile-section-empty">
+                {discoveryAge
+                  ? "No active listings match this age yet."
+                  : "Enter your guest age above to see activities that fit."}
+              </p>
+            )}
             {published.slice(0, 3).map((activity) => (
               <ActivityCard activity={activity} key={activity.id} />
             ))}
@@ -237,6 +254,11 @@ export function HomePage() {
           </Link>
         </div>
         <div className="activity-grid">
+          {discoveryAge && !freeActivities.length && (
+            <p className="profile-section-empty">
+              No free activities match this age yet.
+            </p>
+          )}
           {freeActivities.map((activity) => (
             <ActivityCard key={activity.id} activity={activity} />
           ))}
@@ -264,8 +286,9 @@ export function HomePage() {
           {lowCostActivities.length === 0 && (
             <div className="profile-section-empty">
               <p>
-                No paid low-cost samples match {profile.firstName}’s age yet.
-                Try the free activities or compare all age ranges in Explore.
+                {discoveryAge
+                  ? `No low-cost samples match age ${discoveryAge} yet. Try the free activities.`
+                  : "Enter a guest age to see low-cost activities."}
               </p>
               <Button variant="outline" asChild>
                 <Link to="/explore?fee=free">

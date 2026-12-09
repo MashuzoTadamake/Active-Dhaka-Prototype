@@ -1,209 +1,426 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
-import type { Activity, DemoIdentity, DemoRole, UserProfile } from "@/types";
 import {
-  discoveryProfile,
-  roleStorageKey,
-  profileStorageKey,
-  readDemoRole,
-  writeDemoRole,
-  readDemoSelection,
-  writeDemoSelection,
-  type DemoSelection,
-} from "@/lib/demo-role";
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
+import { demoUser, interestRecords } from "@/data/demo";
+import type { Activity, UserProfile } from "@/types";
 import {
-  readActivityState,
   activityStorageKey,
   profileActivityStorageKey,
+  readActivityState,
   writeActivityState,
   toggleActivityId,
   type ActivityState,
 } from "@/lib/activity-state";
-import { demoChild, demoGuardian, demoProfiles } from "@/data/demo";
+import {
+  accountsKey,
+  sessionKey,
+  seedAccounts,
+  sessionDuration,
+  sessionAccount,
+  loginAccount,
+  readAccounts,
+  registerAccount,
+  organizationFrom,
+  ageOn,
+  type Account,
+  type AccountAudit,
+  type Session,
+} from "@/lib/accounts";
 import {
   listingStorageKey,
   mergeListings,
   readListingChanges,
   reviewListing,
+  canCloseListing,
 } from "@/lib/listings";
-import { isAgeEligible } from "@/lib/activities";
+import { resetCovers } from "@/lib/covers";
+import { isAgeEligible, registrationStatus } from "@/lib/activities";
+import { profileStorageKey, roleStorageKey } from "@/lib/demo-role";
 
-const DemoContext = createContext<{
-  activities: Activity[];
-  collections: Record<string, ActivityState>;
-  submitListing: (activity: Activity) => void;
-  moderateListing: (
-    id: string,
-    decision: "published" | "rejected",
-    reason?: string,
-  ) => void;
-  resetDemo: () => void;
-  demoVersion: number;
-  role: DemoRole;
-  setRole: (role: DemoRole) => void;
-  identity: DemoIdentity;
-  setIdentity: (identity: DemoIdentity) => void;
-  profile: UserProfile;
-  activeChildId: string;
-  setActiveChild: (id: string) => void;
-  shareAdultDetails: boolean;
-  setAdultSharing: (share: boolean) => void;
-  storageNotice: string;
-  savedIds: string[];
-  interestedIds: string[];
-  toggleSave: (id: string) => void;
-  toggleInterested: (id: string) => void;
-  activityNotice: string;
-} | null>(null);
+const emptyCollection: ActivityState = { savedIds: [], interestedIds: [] };
+const childKey = "active-dhaka:active-child:v1";
+const unavailable =
+  "Browser storage is unavailable. Changes may only last for this visit.";
 
-export function DemoProvider({ children }: { children: ReactNode }) {
-  const [initialListings] = useState(() => {
-    try {
-      return { changes: readListingChanges(window.localStorage), warning: "" };
-    } catch {
-      return {
-        changes: [],
-        warning:
-          "Stored demo listings could not be loaded. Showing the examples.",
-      };
-    }
-  });
-  const [changes, setChanges] = useState(initialListings.changes);
-  const [listingWarning, setListingWarning] = useState(initialListings.warning);
-  const [demoVersion, setDemoVersion] = useState(0);
-  const activities = mergeListings(changes);
-  const knownIds = new Set(activities.map((activity) => activity.id));
-  const [selection, setSelection] = useState<DemoSelection>(() => {
-    try {
-      return readDemoSelection(window.localStorage);
-    } catch {
-      return {
-        identity: "adult",
-        activeChildId: demoChild.id,
-        shareAdultDetails: false,
-      };
-    }
-  });
-  const [role, updateRole] = useState<DemoRole>(() => {
-    try {
-      const stored = readDemoRole(window.localStorage);
-      return stored === "admin" || stored === "organizer"
-        ? stored
-        : selection.identity === "guardian"
-          ? "guardian"
-          : "participant";
-    } catch {
-      return "participant";
-    }
-  });
-  const [profileStorageNotice, setProfileStorageNotice] = useState("");
-  const [initialCollections] = useState(() => {
-    const collections: Record<string, ActivityState> = {};
-    let warning = "";
-    for (const person of demoProfiles) {
-      try {
-        const result = readActivityState(
-          window.localStorage,
+function read<T>(getter: (storage: Storage) => T, fallback: T): T {
+  try {
+    return getter(localStorage);
+  } catch {
+    return fallback;
+  }
+}
+
+function readChildren(storage: Storage): Record<string, string> {
+  const value = JSON.parse(storage.getItem(childKey) ?? "{}");
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? Object.fromEntries(
+        Object.entries(value).filter(
+          (entry): entry is [string, string] => typeof entry[1] === "string",
+        ),
+      )
+    : {};
+}
+
+function useDemoState() {
+  const [accountData, setAccountData] = useState(() =>
+    read(readAccounts, { accounts: seedAccounts, audit: [] as AccountAudit[] }),
+  );
+  const { accounts, audit } = accountData;
+  const [changes, setChanges] = useState(() => read(readListingChanges, []));
+  const catalog = mergeListings(changes);
+  const organizers = accounts.flatMap((account) =>
+    account.organization ? [account.organization] : [],
+  );
+  const activities = catalog.filter(
+    (activity) =>
+      !accounts.some(
+        (owner) => owner.id === activity.organizerId && owner.suspended,
+      ),
+  );
+  const knownIds = new Set(catalog.map((activity) => activity.id));
+  const [collections, setCollections] = useState<Record<string, ActivityState>>(
+    () =>
+      Object.fromEntries(
+        accounts.map((person) => [
           person.id,
-          knownIds,
+          read(
+            (storage) =>
+              readActivityState(storage, person.id, knownIds, accounts).state,
+            emptyCollection,
+          ),
+        ]),
+      ),
+  );
+  const [session, setSession] = useState<Session | null>(() =>
+    read(
+      (storage) =>
+        JSON.parse(storage.getItem(sessionKey) ?? "null") as Session | null,
+      null,
+    ),
+  );
+  const [selectedChildren, setSelectedChildren] = useState(() =>
+    read(readChildren, {}),
+  );
+  useEffect(() => {
+    function readSharedState(event: StorageEvent) {
+      if (
+        event.key !== null &&
+        ![
+          accountsKey,
+          listingStorageKey,
+          childKey,
+          activityStorageKey,
+          sessionKey,
+        ].includes(event.key) &&
+        !event.key.startsWith("active-dhaka:activities:")
+      )
+        return;
+      const next = read(readAccounts, {
+        accounts: seedAccounts,
+        audit: [] as AccountAudit[],
+      });
+      const updatedListings = read(readListingChanges, []);
+      const ids = new Set(
+        mergeListings(updatedListings).map((activity) => activity.id),
+      );
+      setAccountData(next);
+      setChanges(updatedListings);
+      setCollections(
+        Object.fromEntries(
+          next.accounts.map((person) => [
+            person.id,
+            read(
+              (storage) =>
+                readActivityState(storage, person.id, ids, next.accounts).state,
+              emptyCollection,
+            ),
+          ]),
+        ),
+      );
+      setSelectedChildren(read(readChildren, {}));
+      if (event.key === sessionKey || event.key === null)
+        setSession(
+          read(
+            (storage) =>
+              JSON.parse(
+                storage.getItem(sessionKey) ?? "null",
+              ) as Session | null,
+            null,
+          ),
         );
-        collections[person.id] = result.state;
-        if (result.warning) warning = result.warning;
-      } catch {
-        collections[person.id] = { savedIds: [], interestedIds: [] };
-        warning =
-          "Browser storage is unavailable. Activity changes will last only for this visit.";
+    }
+    window.addEventListener("storage", readSharedState);
+    return () => window.removeEventListener("storage", readSharedState);
+  }, []);
+  const [ageOverride, setAgeOverride] = useState("");
+  const [demoVersion, setDemoVersion] = useState(0);
+  const [storageNotice, setStorageNotice] = useState("");
+  const [activityNotice, setActivityNotice] = useState("");
+  const account = sessionAccount(accounts, session);
+  const role = account?.role;
+  const childProfiles =
+    role === "guardian"
+      ? accounts.filter(
+          (person) =>
+            person.guardianId === account?.id &&
+            person.age < 13 &&
+            !person.suspended,
+        )
+      : [];
+  const activeChild = account
+    ? childProfiles.find((person) => person.id === selectedChildren[account.id])
+    : undefined;
+  const profile: UserProfile = activeChild ??
+    account ?? {
+      ...demoUser,
+      id: "guest",
+      displayName: "Guest",
+      firstName: "Guest",
+      age: Number(ageOverride),
+      interests: [],
+    };
+  const activeChildId = activeChild?.id ?? "";
+  const discoveryAge =
+    /^(0|[1-9]\d{0,2})$/.test(ageOverride) && Number(ageOverride) <= 120
+      ? ageOverride
+      : account
+        ? String(profile.age)
+        : "";
+  const collection = collections[profile.id] ?? emptyCollection;
+  const identity =
+    role === "guardian"
+      ? "guardian"
+      : profile.age < 13
+        ? "child"
+        : profile.age < 18
+          ? "teen"
+          : "adult";
+
+  function persist(key: string, value: unknown) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      setStorageNotice(unavailable);
+    }
+  }
+  function updateSession(next: Session | null) {
+    setSession(next);
+    persist(sessionKey, next);
+  }
+  function logout() {
+    updateSession(null);
+    setAgeOverride("");
+  }
+  useEffect(() => {
+    if (!session || !account) return;
+    let lastActive = session.lastActive;
+    const timer = setInterval(() => {
+      if (Date.now() - lastActive >= sessionDuration) {
+        setSession(null);
+        setActivityNotice("Your demo session expired. Log in to continue.");
+      }
+    }, 1_000);
+    function touch() {
+      const now = Date.now();
+      if (now - lastActive >= sessionDuration) {
+        setSession(null);
+        return;
+      }
+      if (now - lastActive >= 1_000 && session) {
+        lastActive = now;
+        const next = { ...session, lastActive: now };
+        setSession(next);
+        try {
+          localStorage.setItem(sessionKey, JSON.stringify(next));
+        } catch {
+          setStorageNotice(unavailable);
+        }
       }
     }
-    return { collections, warning };
-  });
-  const [collections, setCollections] = useState(
-    initialCollections.collections,
-  );
-  const [collectionStorageNotice, setCollectionStorageNotice] = useState(
-    initialCollections.warning,
-  );
-  const [activityNotice, setActivityNotice] = useState("");
-  const profile = discoveryProfile(selection);
-  const collection = collections[profile.id];
+    window.addEventListener("pointerdown", touch);
+    window.addEventListener("keydown", touch);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("pointerdown", touch);
+      window.removeEventListener("keydown", touch);
+    };
+  }, [session, account]);
 
-  function persistSelection(next: DemoSelection) {
-    setSelection(next);
-    let persisted = false;
-    try {
-      persisted = writeDemoSelection(window.localStorage, next);
-    } catch {
-      /* The demo stays usable without browser storage. */
-    }
-    setProfileStorageNotice(
-      persisted
-        ? ""
-        : "Demo profile choices will last only for this visit. Browser storage could not be updated.",
-    );
-    setActivityNotice("");
+  function login(email: string, password: string) {
+    const found = loginAccount(accounts, email, password);
+    if (!found) return "Unable to log in with those demo credentials.";
+    updateSession({ accountId: found.id, lastActive: Date.now() });
+    setAgeOverride("");
+    return "";
   }
-  function persistRole(next: DemoRole) {
-    updateRole(next);
-    try {
-      if (!writeDemoRole(window.localStorage, next))
-        setProfileStorageNotice(
-          "Browser storage is unavailable. This demo view will reset when you reload.",
-        );
-    } catch {
-      setProfileStorageNotice(
-        "Browser storage is unavailable. This demo view will reset when you reload.",
-      );
-    }
+  function saveAccounts(next: Account[], history = audit) {
+    setAccountData({ accounts: next, audit: history });
+    persist(accountsKey, { accounts: next, audit: history });
   }
-  function setRole(next: DemoRole) {
-    if (next === "guardian")
-      persistSelection({ ...selection, identity: "guardian" });
-    else if (next === "participant" && selection.identity === "guardian")
-      persistSelection({ ...selection, identity: "adult" });
-    persistRole(next);
-  }
-  function setIdentity(identity: DemoIdentity) {
-    persistSelection({ ...selection, identity });
-    persistRole(identity === "guardian" ? "guardian" : "participant");
+  function register(form: FormData) {
+    const result = registerAccount(form, accounts);
+    if (!result.account) return result.error;
+    saveAccounts([...accounts, result.account]);
+    return "";
   }
   function setActiveChild(id: string) {
-    if (demoGuardian.dependentIds.includes(id))
-      persistSelection({ ...selection, activeChildId: id });
-  }
-  function toggleCollection(key: keyof ActivityState, id: string) {
-    const activity = activities.find(
-      (a) => a.id === id && a.publicationState === "published",
-    );
-    if (!activity) return;
-    if (
-      key === "interestedIds" &&
-      !collection.interestedIds.includes(id) &&
-      !isAgeEligible(activity, profile.age)
-    ) {
-      setActivityNotice(
-        `${profile.firstName} does not meet this activity's age range. You can save it for comparison.`,
-      );
+    if (!account || (id && !childProfiles.some((child) => child.id === id)))
       return;
-    }
-    const ids = toggleActivityId(collection[key], id, knownIds);
-    const next = { ...collection, [key]: ids };
-    setCollections({ ...collections, [profile.id]: next });
-    let persisted = false;
-    try {
-      persisted = writeActivityState(window.localStorage, next, profile.id);
-    } catch {
-      /* Keep in-memory changes when persistence fails. */
-    }
-    setCollectionStorageNotice(
-      persisted
-        ? ""
-        : "Your activity changes are available for this visit only. Browser storage could not be updated.",
+    const next = { ...selectedChildren, [account.id]: id };
+    setSelectedChildren(next);
+    persist(childKey, next);
+    setAgeOverride("");
+  }
+  function saveChild(form: FormData, id?: string) {
+    if (
+      role !== "guardian" ||
+      !account ||
+      (id && !childProfiles.some((child) => child.id === id))
+    )
+      return "Only the child's guardian can change their profile.";
+    const firstName = String(form.get("firstName") ?? "").trim();
+    const dateOfBirth = String(form.get("dateOfBirth") ?? "");
+    const age = ageOn(dateOfBirth);
+    if (!firstName || age === null || age >= 13)
+      return "Enter a fictional first name and a birth date for a child under 13.";
+    const child: Account = {
+      id: id ?? crypto.randomUUID(),
+      firstName,
+      displayName: firstName,
+      dateOfBirth,
+      age,
+      neighborhood: account.neighborhood,
+      interests: [],
+      guardianId: account.id,
+      role: "participant",
+      isDemo: true,
+    };
+    saveAccounts([...accounts.filter((person) => person.id !== id), child]);
+    const next = { ...selectedChildren, [account.id]: child.id };
+    setSelectedChildren(next);
+    persist(childKey, next);
+    return "";
+  }
+  function updateOrganization(form: FormData) {
+    if (role !== "organizer" || !account?.organization)
+      return "Log in as the organizer to edit this profile.";
+    const organization = organizationFrom(form, account.id);
+    if (!organization)
+      return "Complete the organization name, type, phone and area served.";
+    saveAccounts(
+      accounts.map((person) =>
+        person.id === account.id
+          ? {
+              ...person,
+              organization: {
+                ...account.organization,
+                ...organization,
+                verificationStatus: account.organization!.verificationStatus,
+              },
+              phone: organization.phone,
+              neighborhood: organization.neighborhood,
+            }
+          : person,
+      ),
     );
-    const added = ids.includes(id);
+    return "";
+  }
+  function setSuspended(id: string, suspended: boolean) {
+    if (role !== "admin" || !account || account.id === id) return;
+    const target = accounts.find((person) => person.id === id);
+    if (!target || Boolean(target.suspended) === suspended) return;
+    saveAccounts(
+      accounts.map((person) =>
+        person.id === id ? { ...person, suspended } : person,
+      ),
+      [
+        ...audit,
+        {
+          accountId: id,
+          administrator: account.displayName,
+          suspended,
+          at: new Date().toISOString(),
+        },
+      ],
+    );
+  }
+  const canParticipate = Boolean(
+    account && (role === "participant" || role === "guardian"),
+  );
+  function saveCollection(id: string, next: ActivityState) {
+    setCollections((previous) => ({ ...previous, [id]: next }));
+    if (
+      !read((storage) => writeActivityState(storage, next, id, accounts), false)
+    )
+      setStorageNotice(
+        "Activity changes are available for this visit only. Browser storage could not be updated.",
+      );
+  }
+  function toggleCollection(key: "savedIds" | "interestedIds", id: string) {
+    if (!canParticipate) return;
+    const activity = activities.find((item) => item.id === id);
+    if (!activity) return;
+    const removing = collection[key].includes(id);
+    if (!removing && activity.publicationState !== "published") return;
+    if (
+      !removing &&
+      key === "interestedIds" &&
+      (!isAgeEligible(activity, profile.age) ||
+        Boolean(registrationStatus(activity)))
+    )
+      return;
+    const next = {
+      ...collection,
+      [key]: toggleActivityId(collection[key], id, knownIds),
+    };
+    if (key === "interestedIds") {
+      next.leads = { ...collection.leads };
+      if (removing) delete next.leads[id];
+      else next.leads[id] = { at: new Date().toISOString(), contacted: false };
+    }
+    saveCollection(profile.id, next);
     setActivityNotice(
       key === "savedIds"
-        ? `${added ? "Saved for" : "Removed from saves for"} ${profile.firstName}.`
-        : `${added ? "Interest marked for" : "Interest removed for"} ${profile.firstName}. No registration or guardian consent was recorded.`,
+        ? removing
+          ? "Activity removed from saves."
+          : "Activity saved."
+        : removing
+          ? "Interest withdrawn."
+          : "Interest recorded. No registration was made.",
     );
+  }
+  function leadsFor(id: string) {
+    return accounts
+      .filter((person) => collections[person.id]?.interestedIds.includes(id))
+      .map((person) => ({
+        person,
+        at:
+          collections[person.id]?.leads?.[id]?.at ??
+          interestRecords.find(
+            (record) => record.userId === person.id && record.activityId === id,
+          )?.createdAt ??
+          "",
+        contacted: collections[person.id]?.leads?.[id]?.contacted ?? false,
+      }))
+      .sort((a, b) => b.at.localeCompare(a.at));
+  }
+  function markContacted(id: string, personId: string) {
+    if (
+      role !== "organizer" ||
+      catalog.find((item) => item.id === id)?.organizerId !== account?.id
+    )
+      return;
+    const lead = leadsFor(id).find((item) => item.person.id === personId);
+    if (!lead || lead.contacted) return;
+    const state = collections[personId];
+    saveCollection(personId, {
+      ...state,
+      leads: { ...state.leads, [id]: { at: lead.at, contacted: true } },
+    });
   }
   function storeListing(activity: Activity) {
     const next = [
@@ -211,96 +428,130 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       activity,
     ];
     setChanges(next);
-    try {
-      window.localStorage.setItem(listingStorageKey, JSON.stringify(next));
-      setListingWarning("");
-    } catch {
-      setListingWarning(
-        "Listing changes are available for this visit only. Browser storage could not be updated.",
-      );
-    }
+    persist(listingStorageKey, next);
   }
-
+  function submitListing(activity: Activity) {
+    const current = catalog.find((item) => item.id === activity.id);
+    if (
+      role !== "organizer" ||
+      activity.organizerId !== account?.id ||
+      (current && current.organizerId !== account.id)
+    )
+      return;
+    storeListing(activity);
+  }
+  function changeListingStatus(id: string, status: "closed" | "deactivated") {
+    const activity = catalog.find((item) => item.id === id);
+    if (
+      role !== "organizer" ||
+      !activity ||
+      activity.organizerId !== account?.id
+    )
+      return;
+    if (status === "closed" && !canCloseListing(activity)) return;
+    storeListing({ ...activity, publicationState: status });
+  }
+  function moderateListing(
+    id: string,
+    decision: "published" | "rejected",
+    reason?: string,
+  ) {
+    if (role !== "admin") return;
+    const activity = catalog.find((item) => item.id === id);
+    const reviewed = activity && reviewListing(activity, decision, reason);
+    if (reviewed) storeListing(reviewed);
+  }
   function resetDemo() {
+    void resetCovers().catch(() =>
+      setStorageNotice(
+        "Uploaded covers could not be cleared from browser storage.",
+      ),
+    );
     try {
-      const storage = window.localStorage;
       for (const key of [
+        accountsKey,
+        sessionKey,
+        childKey,
         listingStorageKey,
         roleStorageKey,
         profileStorageKey,
         activityStorageKey,
-        ...demoProfiles.map((person) => profileActivityStorageKey(person.id)),
-      ]) {
-        storage.removeItem(key);
-      }
-      setListingWarning("");
+        ...accounts.map((person) => profileActivityStorageKey(person.id)),
+      ])
+        localStorage.removeItem(key);
+      setStorageNotice("");
     } catch {
-      setListingWarning(
-        "The demo was reset for this visit. Browser storage could not be cleared.",
-      );
+      setStorageNotice(unavailable);
     }
+    setAccountData({ accounts: seedAccounts, audit: [] });
     setChanges([]);
-    setSelection({
-      identity: "adult",
-      activeChildId: demoChild.id,
-      shareAdultDetails: false,
-    });
-    updateRole("participant");
+    setSession(null);
+    setSelectedChildren({});
+    setAgeOverride("");
     setCollections(
       Object.fromEntries(
-        demoProfiles.map((person) => [
+        seedAccounts.map((person) => [
           person.id,
-          readActivityState({ getItem: () => null }, person.id).state,
+          readActivityState(
+            { getItem: () => null },
+            person.id,
+            knownIds,
+            seedAccounts,
+          ).state,
         ]),
       ),
     );
-    setProfileStorageNotice("");
-    setCollectionStorageNotice("");
     setActivityNotice("Demo data reset.");
-    setDemoVersion(demoVersion + 1);
+    setDemoVersion((version) => version + 1);
   }
-
-  return (
-    <DemoContext.Provider
-      value={{
-        activities,
-        collections,
-        submitListing: storeListing,
-        moderateListing: (id, decision, reason) => {
-          const activity = activities.find((item) => item.id === id);
-          const reviewed =
-            activity && reviewListing(activity, decision, reason);
-          if (reviewed) storeListing(reviewed);
-        },
-        resetDemo,
-        demoVersion,
-        role,
-        setRole,
-        identity: selection.identity,
-        setIdentity,
-        profile,
-        activeChildId: selection.activeChildId,
-        setActiveChild,
-        shareAdultDetails: selection.shareAdultDetails,
-        setAdultSharing: (share) =>
-          persistSelection({ ...selection, shareAdultDetails: share }),
-        storageNotice: [
-          profileStorageNotice,
-          collectionStorageNotice,
-          listingWarning,
-        ]
-          .filter(Boolean)
-          .join(" "),
-        savedIds: collection.savedIds,
-        interestedIds: collection.interestedIds,
-        toggleSave: (id) => toggleCollection("savedIds", id),
-        toggleInterested: (id) => toggleCollection("interestedIds", id),
-        activityNotice,
-      }}
-    >
-      {children}
-    </DemoContext.Provider>
-  );
+  return {
+    activities,
+    catalog,
+    organizers,
+    accounts,
+    audit,
+    collections,
+    account,
+    role,
+    profile,
+    identity,
+    activeChildId,
+    childProfiles,
+    setActiveChild,
+    saveChild,
+    discoveryAge,
+    ageOverride,
+    setAgeOverride,
+    canParticipate,
+    login,
+    logout,
+    register,
+    updateOrganization,
+    setSuspended,
+    expireSession: () => {
+      updateSession(null);
+      setAgeOverride("");
+      setActivityNotice("Your demo session expired. Log in to continue.");
+    },
+    savedIds: collection.savedIds,
+    interestedIds: collection.interestedIds,
+    toggleSave: (id: string) => toggleCollection("savedIds", id),
+    toggleInterested: (id: string) => toggleCollection("interestedIds", id),
+    leadsFor,
+    markContacted,
+    submitListing,
+    changeListingStatus,
+    moderateListing,
+    resetDemo,
+    demoVersion,
+    storageNotice,
+    activityNotice,
+  };
+}
+const DemoContext = createContext<ReturnType<typeof useDemoState> | null>(null);
+export function DemoProvider({ children }: { children: ReactNode }) {
+  const value = useDemoState();
+  return <DemoContext.Provider value={value}>{children}</DemoContext.Provider>;
 }
 export function useDemo() {
   const context = useContext(DemoContext);
