@@ -41,8 +41,8 @@ export function DashboardLayout() {
             <div>
               <p>
                 Restore the original demo listings and profiles? This clears
-                custom accounts, covers, listings, review decisions, saves, and
-                interests in this browser.
+                custom accounts, covers, listings, review decisions, saves,
+                interests, and reminders in this browser.
               </p>
               <div className="workflow-actions">
                 <Button

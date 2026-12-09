@@ -26,10 +26,12 @@ export function ActivityCard({
   activity,
   preferences,
   exploreSearch,
+  showDeadlineCountdown,
 }: {
   activity: Activity;
   preferences?: DiscoveryPreferences;
   exploreSearch?: string;
+  showDeadlineCountdown?: boolean;
 }) {
   const { profile, organizers } = useDemo();
   const organizer = organizers.find((o) => o.id === activity.organizerId);
@@ -75,7 +77,10 @@ export function ActivityCard({
             Ages {ageRange(activity)}
           </span>
         </div>
-        <ActivityDeadline activity={activity} />
+        <ActivityDeadline
+          activity={activity}
+          showCountdown={showDeadlineCountdown}
+        />
         <DiscoveryReasons
           activity={activity}
           preferences={

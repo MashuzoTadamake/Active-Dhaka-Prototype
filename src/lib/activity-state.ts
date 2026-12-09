@@ -1,4 +1,8 @@
 import {
+  reminderIntervals,
+  type DeadlineReminder,
+} from "./deadline-reminders.ts";
+import {
   activities,
   interestRecords,
   savedActivities,
@@ -9,6 +13,7 @@ import {
 export interface ActivityState {
   savedIds: string[];
   interestedIds: string[];
+  reminders?: DeadlineReminder[];
   leads?: Record<string, { at: string; contacted: boolean }>;
 }
 export const activityStorageKey = "active-dhaka:activities:v1";
@@ -76,6 +81,21 @@ export function readActivityState(
       state: {
         savedIds: clean(value.savedIds),
         interestedIds: clean(value.interestedIds),
+        ...("reminders" in value && Array.isArray(value.reminders)
+          ? {
+              reminders: value.reminders.filter(
+                (reminder): reminder is DeadlineReminder =>
+                  reminder &&
+                  knownIds.has(reminder.activityId) &&
+                  Number.isFinite(reminder.deadline) &&
+                  reminderIntervals.includes(reminder.interval) &&
+                  (reminder.read === undefined ||
+                    typeof reminder.read === "boolean") &&
+                  (reminder.dismissed === undefined ||
+                    typeof reminder.dismissed === "boolean"),
+              ),
+            }
+          : {}),
         ...("leads" in value && value.leads && typeof value.leads === "object"
           ? {
               leads: Object.fromEntries(

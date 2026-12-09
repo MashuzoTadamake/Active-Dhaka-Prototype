@@ -1,9 +1,19 @@
 import { CalendarClock } from "lucide-react";
 import { formatDate, registrationStatus } from "@/lib/activities";
+import { deadlineLabel } from "@/lib/deadline-reminders";
+import { useDemo } from "./demo-context";
 import type { Activity } from "@/types";
 
-export function ActivityDeadline({ activity }: { activity: Activity }) {
-  const status = registrationStatus(activity);
+export function ActivityDeadline({
+  activity,
+  showCountdown,
+}: {
+  activity: Activity;
+  showCountdown?: boolean;
+}) {
+  const { deadlineNow } = useDemo();
+  const status = registrationStatus(activity, deadlineNow);
+  const label = showCountdown ? deadlineLabel(activity, deadlineNow) : "";
   return (
     <div className="activity-deadline-group">
       <p className="activity-deadline">
@@ -14,7 +24,10 @@ export function ActivityDeadline({ activity }: { activity: Activity }) {
             : "Registration deadline not provided"}
         </span>
       </p>
-      {status && <p className="activity-availability">{status}</p>}
+      {label && <p className="activity-availability">{label}</p>}
+      {status && (!label || status !== "Closed") && (
+        <p className="activity-availability">{status}</p>
+      )}
     </div>
   );
 }

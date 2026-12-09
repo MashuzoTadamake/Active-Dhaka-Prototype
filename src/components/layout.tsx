@@ -1,3 +1,4 @@
+import { NotificationCenter } from "./notification-center";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import {
@@ -129,7 +130,14 @@ const navigation = [
 export function Layout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
-  const { role, account, storageNotice, activityNotice } = useDemo();
+  const {
+    role,
+    account,
+    profile,
+    canParticipate,
+    storageNotice,
+    activityNotice,
+  } = useDemo();
   const menuButton = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   const previousPath = useRef(location.pathname);
@@ -201,6 +209,9 @@ export function Layout() {
             ))}
           </nav>
           <div className="header-actions" ref={menuButton}>
+            {canParticipate && (
+              <NotificationCenter key={`${profile.id}:${location.pathname}`} />
+            )}
             {account ? (
               <>
                 <Button variant="ghost" className="profile-link" asChild>

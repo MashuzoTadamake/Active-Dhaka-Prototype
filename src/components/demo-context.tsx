@@ -39,6 +39,11 @@ import {
   canCloseListing,
 } from "@/lib/listings";
 import { resetCovers } from "@/lib/covers";
+import {
+  reminderId,
+  updateDeadlineReminders,
+  visibleDeadlineReminders,
+} from "@/lib/deadline-reminders";
 import { isAgeEligible, registrationStatus } from "@/lib/activities";
 import { profileStorageKey, roleStorageKey } from "@/lib/demo-role";
 
@@ -264,6 +269,7 @@ function useDemoState() {
       updateSession({ accountId: result.account.id, lastActive: Date.now() });
       setSessionEnded(false);
       setAgeOverride("");
+      setDeadlineNow(Date.now());
     }
     return result;
   }
@@ -305,6 +311,7 @@ function useDemoState() {
     setSelectedChildren(next);
     persist(childKey, next);
     setAgeOverride("");
+    setDeadlineNow(Date.now());
   }
   function saveChild(form: FormData, id?: string) {
     if (
@@ -391,16 +398,88 @@ function useDemoState() {
         "Activity changes are available for this visit only. Browser storage could not be updated.",
       );
   }
+  const [deadlineNow, setDeadlineNow] = useState(Date.now);
+  const savedPrograms = collection.savedIds
+    .slice()
+    .reverse()
+    .flatMap((id) => {
+      const activity = activities.find(
+        (item) =>
+          item.id === id &&
+          (item.publicationState === "published" ||
+            item.publicationState === "closed"),
+      );
+      return activity ? [activity] : [];
+    });
+  const reminderPrograms = savedPrograms.filter((activity) =>
+    isAgeEligible(activity, profile.age),
+  );
+  const reminderHistory = collection.reminders ?? [];
+  const notifications = canParticipate
+    ? visibleDeadlineReminders(reminderHistory, reminderPrograms, deadlineNow)
+    : [];
+
+  useEffect(() => {
+    function checkTime() {
+      if (!document.hidden) setDeadlineNow(Date.now());
+    }
+    window.addEventListener("focus", checkTime);
+    document.addEventListener("visibilitychange", checkTime);
+    const timer = window.setInterval(checkTime, 60_000);
+    return () => {
+      window.removeEventListener("focus", checkTime);
+      document.removeEventListener("visibilitychange", checkTime);
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!canParticipate) return;
+    const next = updateDeadlineReminders(
+      reminderHistory,
+      reminderPrograms,
+      deadlineNow,
+    );
+    if (next !== reminderHistory)
+      saveCollection(profile.id, { ...collection, reminders: next });
+  });
+
+  function updateNotifications(action: "read" | "dismiss", id?: string) {
+    if (!canParticipate) return;
+    const target = new Set(
+      notifications
+        .filter((item) => id === undefined || reminderId(item) === id)
+        .map(reminderId),
+    );
+    if (!target.size) return;
+    saveCollection(profile.id, {
+      ...collection,
+      reminders: reminderHistory.map((item) =>
+        target.has(reminderId(item))
+          ? {
+              ...item,
+              read: true,
+              ...(action === "dismiss" ? { dismissed: true } : {}),
+            }
+          : item,
+      ),
+    });
+  }
+
   function toggleCollection(key: "savedIds" | "interestedIds", id: string) {
     if (!canParticipate) return;
     const activity = activities.find((item) => item.id === id);
-    if (!activity) return;
     const removing = collection[key].includes(id);
-    if (!removing && activity.publicationState !== "published") return;
+    if (
+      !knownIds.has(id) ||
+      (!removing && activity?.publicationState !== "published")
+    )
+      return;
     if (
       !removing &&
       key === "interestedIds" &&
-      (!isAgeEligible(activity, profile.age) ||
+      (!activity ||
+        !isAgeEligible(activity, profile.age) ||
         Boolean(registrationStatus(activity)))
     )
       return;
@@ -414,6 +493,7 @@ function useDemoState() {
       else next.leads[id] = { at: new Date().toISOString(), contacted: false };
     }
     saveCollection(profile.id, next);
+    if (key === "savedIds") setDeadlineNow(Date.now());
     setActivityNotice(
       key === "savedIds"
         ? removing
@@ -570,6 +650,10 @@ function useDemoState() {
       setActivityNotice("Your demo session expired. Log in to continue.");
     },
     savedIds: collection.savedIds,
+    savedPrograms,
+    deadlineNow,
+    notifications,
+    updateNotifications,
     interestedIds: collection.interestedIds,
     toggleSave: (id: string) => toggleCollection("savedIds", id),
     toggleInterested: (id: string) => toggleCollection("interestedIds", id),
