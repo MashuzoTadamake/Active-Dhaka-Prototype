@@ -1,5 +1,8 @@
+import { expandDemoActivities } from "../src/data/demo-expansion.ts";
 import {
   accountStatus,
+  accountsKey,
+  readAccounts,
   decideTeenConsent,
   demoBirthday,
   ageBracket,
@@ -20,9 +23,10 @@ import {
 } from "../src/lib/listings.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import {
   activities,
+  originalActivities,
   categories,
   organizers,
   savedActivities,
@@ -35,6 +39,7 @@ import {
 } from "../src/data/demo.ts";
 import {
   ageRange,
+  costLabel,
   filterActivities,
   formatDate,
   formatFee,
@@ -54,13 +59,19 @@ import {
   profileActivityStorageKey,
 } from "../src/lib/activity-state.ts";
 import { organizerInformation } from "../src/lib/demo-role.ts";
-import { activityPosition, areaCentres, mapGroups } from "../src/lib/map.ts";
+import {
+  activityPosition,
+  areaCentre,
+  areaCentres,
+  mapGroups,
+} from "../src/lib/map.ts";
 
 test("fictional fixtures are coherent and cover the requested content", () => {
-  assert.equal(activities.length, 15);
-  assert.equal(new Set(activities.map((a) => a.id)).size, 15);
+  assert.equal(originalActivities.length, 15);
+  assert.equal(activities.length, 45);
+  assert.equal(new Set(activities.map((a) => a.id)).size, 45);
   assert.deepEqual(
-    new Set(activities.map((a) => a.neighborhood)),
+    new Set(originalActivities.map((a) => a.neighborhood)),
     new Set([
       "Aftabnagar",
       "Dhanmondi",
@@ -73,7 +84,7 @@ test("fictional fixtures are coherent and cover the requested content", () => {
   );
   assert.deepEqual(
     new Set(activities.map((a) => a.publicationState)),
-    new Set(["published", "pending", "draft", "rejected"]),
+    new Set(["published", "pending", "draft", "rejected", "closed"]),
   );
   for (const a of activities) {
     assert.ok(
@@ -101,7 +112,7 @@ test("fictional fixtures are coherent and cover the requested content", () => {
 });
 
 test("public discovery filters compose and never return unpublished samples", () => {
-  assert.equal(filterActivities(activities).length, 12);
+  assert.equal(filterActivities(activities).length, 38);
   assert.ok(
     filterActivities(activities).every(
       (a) => a.publicationState === "published",
@@ -125,8 +136,11 @@ test("public discovery filters compose and never return unpublished samples", ()
     0,
   );
   assert.equal(filterActivities(activities, { category: "unknown" }).length, 0);
-  assert.equal(filterActivities(activities, { q: "sports" }).length, 2);
-  assert.equal(filterActivities(activities, { q: "volunteering" }).length, 2);
+  assert.equal(filterActivities(originalActivities, { q: "sports" }).length, 2);
+  assert.equal(
+    filterActivities(originalActivities, { q: "volunteering" }).length,
+    2,
+  );
 });
 
 test("age, fee, and dates use clear local formatting", () => {
@@ -368,7 +382,9 @@ test("seeded demo identities match age and independent login rules", () => {
     [demoTeen, 8],
     [demoUser, 9],
   ] as const) {
-    const matches = filterActivities(activities, { age: String(person.age) });
+    const matches = filterActivities(originalActivities, {
+      age: String(person.age),
+    });
     assert.equal(matches.length, count);
     assert.ok(matches.every((a) => activityEligibility(a, person).eligible));
   }
@@ -857,4 +873,168 @@ test("only the linked active guardian can decide a teen request, including retry
     approved,
   );
   assert.equal(decideTeenConsent(guardian, approved, "rejected"), null);
+});
+
+test("expanded demo catalog rolls Dhaka dates and covers all target ages and map locations", () => {
+  const now = new Date("2035-06-15T10:00:00+06:00");
+  const fixtures = expandDemoActivities(now);
+  const next = expandDemoActivities(new Date("2035-07-15T10:00:00+06:00"));
+  assert.equal(fixtures.length, 30);
+  assert.deepEqual(
+    fixtures.map((item) => item.id),
+    next.map((item) => item.id),
+  );
+  assert.equal(
+    dhakaDateKey(
+      fixtures.find((item) => item.id.startsWith("bengali-poetry"))!.startsAt,
+    ),
+    "2035-06-15",
+  );
+  assert.equal(
+    dhakaDateKey(
+      next.find((item) => item.id.startsWith("bengali-poetry"))!.startsAt,
+    ),
+    "2035-07-15",
+  );
+  assert.ok(
+    fixtures.some((item) => dhakaDateKey(item.startsAt) === "2035-06-16"),
+  );
+  assert.ok(
+    fixtures.some((item) => dhakaDateKey(item.startsAt).startsWith("2035-07")),
+  );
+  assert.equal(
+    new Set(fixtures.map((item) => new Date(item.startsAt).getUTCDay())).size,
+    7,
+  );
+  assert.equal(
+    new Set(
+      fixtures.map((item) =>
+        readFileSync(`public${item.image}`).toString("base64"),
+      ),
+    ).size,
+    30,
+  );
+  const active = filterActivities(fixtures).filter(
+    (item) => !registrationStatus(item, +now),
+  );
+  assert.equal(active.length, 26);
+  for (const [age, minimum] of [
+    [6, 4],
+    [10, 6],
+    [13, 6],
+    [16, 8],
+    [18, 8],
+    [21, 8],
+    [35, 6],
+    [55, 6],
+    [70, 4],
+  ]) {
+    const matches = filterActivities(active, { age: String(age) });
+    assert.ok(
+      matches.length >= minimum,
+      `age ${age}: ${matches.length} matched only`,
+    );
+    assert.deepEqual(mapGroups(matches).unplaced, []);
+  }
+  for (const listing of fixtures) {
+    const centre = areaCentre(listing.neighborhood);
+    assert.ok(centre, listing.neighborhood);
+    assert.equal(activityPosition(listing)?.exact, true);
+    assert.ok(
+      Math.hypot(
+        listing.latitude! - centre[0],
+        listing.longitude! - centre[1],
+      ) < 0.04,
+      listing.id,
+    );
+    assert.match(listing.venue!, /\(fictional\)$/);
+    assert.ok(Date.parse(listing.submittedAt!) < Date.parse(listing.startsAt));
+    if (listing.registrationDeadline)
+      assert.ok(
+        Date.parse(listing.submittedAt!) <
+          Date.parse(listing.registrationDeadline),
+      );
+  }
+  const stipends = filterActivities(fixtures, {
+    fee: "stipend",
+    maxFee: "0",
+    sort: "seats",
+  });
+  assert.deepEqual(stipends.map(costLabel), [
+    "Stipend · ৳5,000",
+    "Stipend · ৳10,000",
+    "Stipend · ৳8,000",
+  ]);
+  assert.deepEqual(
+    filterActivities(fixtures, {
+      q: "internship",
+      neighborhood: "Gulshan",
+      age: "21",
+      fee: "stipend",
+    }).map((item) => item.id),
+    ["software-internship-gulshan"],
+  );
+  assert.equal(filterActivities(fixtures, { q: "hackathon" }).length, 0);
+  assert.equal(filterActivities(fixtures, { q: "board game" }).length, 0);
+  assert.equal(
+    filterActivities(fixtures, { q: "cricket tournament" }).length,
+    0,
+  );
+});
+
+test("returning browsers receive new organizers without losing stored accounts or listing edits", () => {
+  const original = seedAccounts.filter(
+    (person) => !person.id.startsWith("seed-"),
+  );
+  const edited = {
+    ...original.find((person) => person.id === "o5")!,
+    suspended: true,
+  };
+  const custom = {
+    ...original.find((person) => person.id === demoUser.id)!,
+    id: "stored-account",
+    email: "returning@example.invalid",
+  };
+  const stored = {
+    accounts: original
+      .map((person) => (person.id === edited.id ? edited : person))
+      .concat(custom),
+    audit: [],
+  };
+  const loaded = readAccounts({
+    getItem: (key) => (key === accountsKey ? JSON.stringify(stored) : null),
+  });
+  assert.equal(loaded.accounts.length, seedAccounts.length + 1);
+  assert.equal(
+    loaded.accounts.find((person) => person.id === "o5")?.suspended,
+    true,
+  );
+  assert.equal(
+    loaded.accounts.find((person) => person.id === custom.id)?.email,
+    custom.email,
+  );
+  assert.ok(
+    loaded.accounts.find((person) => person.id === "seed-culture")?.organization
+      ?.name,
+  );
+  const legacyListing = {
+    ...originalActivities[0],
+    title: "Stored basketball title",
+  };
+  const combined = mergeListings([legacyListing]);
+  assert.equal(combined.length, 45);
+  assert.equal(
+    combined.find((listing) => listing.id === legacyListing.id)?.title,
+    legacyListing.title,
+  );
+  const legacyCollection = { savedIds: [legacyListing.id], interestedIds: [] };
+  const ids = new Set(combined.map((listing) => listing.id));
+  assert.deepEqual(
+    readActivityState(
+      { getItem: () => JSON.stringify(legacyCollection) },
+      demoUser.id,
+      ids,
+    ).state,
+    legacyCollection,
+  );
 });

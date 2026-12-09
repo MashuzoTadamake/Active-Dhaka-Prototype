@@ -72,7 +72,11 @@ export const seedAccounts: Account[] = [
     neighborhood: organization.neighborhood,
     interests: [],
     isDemo: true,
-    organization: { ...organization, type: "club", phone: "01XXX-000-301" },
+    organization: {
+      ...organization,
+      type: organization.type ?? "club",
+      phone: organization.phone ?? "01XXX-000-301",
+    },
   })),
   {
     id: "admin-demo",
@@ -341,7 +345,7 @@ export function readAccounts(storage: Pick<Storage, "getItem">): {
   const saved = Array.isArray(payload?.accounts)
     ? payload.accounts
     : seedAccounts;
-  const accounts = saved
+  const accounts: Account[] = saved
     .filter(
       (a: Account | null) =>
         a &&
@@ -368,7 +372,12 @@ export function readAccounts(storage: Pick<Storage, "getItem">): {
       age: a.dateOfBirth ? (ageOn(a.dateOfBirth) ?? a.age) : a.age,
     }));
   return {
-    accounts: Array.isArray(payload?.accounts) ? accounts : seedAccounts,
+    accounts: [
+      ...accounts,
+      ...seedAccounts.filter(
+        (seed) => !accounts.some((account) => account.id === seed.id),
+      ),
+    ],
     audit: Array.isArray(payload?.audit)
       ? payload.audit.filter(
           (a: AccountAudit | null) =>

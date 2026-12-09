@@ -15,6 +15,16 @@ export const areaCentres: Record<string, [number, number]> = {
   mirpur: [23.8223, 90.3654],
   mohammadpur: [23.7662, 90.3589],
   uttara: [23.8759, 90.3795],
+  agargaon: [23.7792, 90.3737],
+  banani: [23.7904, 90.4078],
+  bashundhara: [23.8185, 90.4506],
+  hatirjheel: [23.7581, 90.4161],
+  "karwan bazar": [23.7539, 90.3925],
+  "old dhaka": [23.7119, 90.4088],
+  purbachal: [23.8564, 90.5031],
+  ramna: [23.738, 90.4015],
+  shahbag: [23.7384, 90.3958],
+  "sher-e-bangla nagar": [23.7668, 90.3791],
 };
 
 export function isDhakaPoint(lat: unknown, lng: unknown) {

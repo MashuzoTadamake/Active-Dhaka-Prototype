@@ -75,6 +75,10 @@ function Tiles() {
 }
 
 const areas = Object.keys(areaCentres);
+const areaName = (name: string) =>
+  name === "sher-e-bangla nagar"
+    ? "Sher-e-Bangla Nagar"
+    : name.replace(/(^| )\w/g, (letter) => letter.toUpperCase());
 
 export function ActivityMap({
   activities,
@@ -153,7 +157,7 @@ export function ActivityMap({
               aria-pressed={area === name}
               onClick={() => jump(name)}
             >
-              {name[0].toUpperCase() + name.slice(1)}
+              {areaName(name)}
             </button>
           ))}
         </div>

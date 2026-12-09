@@ -2,8 +2,10 @@ import {
   activities,
   categories,
   organizers,
+  originalActivities,
   submissions,
 } from "../data/demo.ts";
+import { expandDemoActivities } from "../data/demo-expansion.ts";
 import { dhakaDateKey } from "./activities.ts";
 import { isDhakaPoint } from "./map.ts";
 import type { Activity, CategoryId } from "../types/index.ts";
@@ -13,7 +15,7 @@ export const demoOrganizer = organizers.find(
 )!;
 export const listingStorageKey = "active-dhaka:listings:v1";
 
-const seedListings = activities.map((activity) => ({
+const seedListings = originalActivities.map((activity) => ({
   ...activity,
   submittedAt:
     submissions.find((s) => s.activityId === activity.id)?.submittedAt ??
@@ -25,7 +27,10 @@ const seedListings = activities.map((activity) => ({
 
 export function mergeListings(changes: Activity[]): Activity[] {
   const catalog = new Map<string, Activity>(
-    seedListings.map((activity) => [activity.id, activity]),
+    [...seedListings, ...expandDemoActivities()].map((activity) => [
+      activity.id,
+      activity,
+    ]),
   );
   for (const activity of changes) {
     // Listings stored before map support keep their seeded venue location.
@@ -71,6 +76,8 @@ export function readListingChanges(
           Number.isFinite(Date.parse(activity.registrationDeadline)))) &&
       Number.isFinite(activity.fee) &&
       activity.fee >= 0 &&
+      (activity.stipend === undefined ||
+        (Number.isFinite(activity.stipend) && activity.stipend > 0)) &&
       Number.isInteger(activity.minAge) &&
       (activity.maxAge === null || Number.isInteger(activity.maxAge)) &&
       (activity.capacity === undefined ||
@@ -215,6 +222,7 @@ export function parseListingForm(
     startsAt,
     endsAt,
     fee,
+    stipend: costType === "Stipend" ? previous?.stipend : undefined,
     costType,
     capacity: field("capacity")
       ? Math.max(availableSeats, previous?.capacity ?? 0)

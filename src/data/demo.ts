@@ -1,3 +1,4 @@
+import { expandDemoActivities, expandedOrganizers } from "./demo-expansion.ts";
 import type {
   Activity,
   ActivitySubmission,
@@ -98,10 +99,11 @@ export const organizers: Organizer[] = [
     verificationStatus: "pending",
     isDemo: true,
   },
+  ...expandedOrganizers,
 ];
 
 // All names, venues, dates, fees, verification states, and listings are fictional.
-export const activities: Activity[] = [
+export const originalActivities: Activity[] = [
   {
     id: "weekend-basketball",
     registrationDeadline: "2027-01-06T18:00:00+06:00",
@@ -484,6 +486,8 @@ export const activities: Activity[] = [
   },
 ];
 
+export const activities = [...originalActivities, ...expandDemoActivities()];
+
 export const demoUser: UserProfile = {
   id: "user-demo",
   displayName: "Ariyan Rahman",
@@ -575,19 +579,50 @@ export const interestRecords: InterestRecord[] = [
     createdAt: "2026-12-06T12:00:00+06:00",
     status: "interested",
   },
+  ...[
+    {
+      activityId: "family-festival-sher-e-bangla-nagar",
+      people: [demoChild, demoTeen, demoUser, demoGuardian],
+    },
+    {
+      activityId: "traditional-pottery-old-dhaka",
+      people: [demoTeen, demoUser],
+    },
+  ].flatMap(({ activityId, people }) => {
+    const submittedAt = activities.find(
+      (activity) => activity.id === activityId,
+    )?.submittedAt;
+    const createdAt = new Date(
+      Date.parse(submittedAt!) + 2 * 86_400_000,
+    ).toISOString();
+    return people.map((person): InterestRecord => ({
+      id: `interest-${activityId}-${person.id}`,
+      userId: person.id,
+      activityId,
+      createdAt,
+      status: "interested",
+    }));
+  }),
 ];
 export const submissions: ActivitySubmission[] = activities
-  .filter((a) => a.organizerId === "o5")
+  .filter(
+    (a) =>
+      a.organizerId === "o5" ||
+      (a.submittedAt && a.publicationState !== "published"),
+  )
   .map((a) => ({
     id: `submission-${a.id}`,
     activityId: a.id,
     organizerId: a.organizerId,
     submittedAt:
-      a.publicationState === "draft" ? null : "2026-12-05T10:00:00+06:00",
+      a.publicationState === "draft"
+        ? null
+        : (a.submittedAt ?? "2026-12-05T10:00:00+06:00"),
     status: a.publicationState,
     ...(a.publicationState === "rejected"
       ? {
           reviewNote:
+            a.reviewNote ??
             "Please clarify the venue and supervision plan before resubmitting.",
         }
       : {}),

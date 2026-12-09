@@ -46,9 +46,11 @@ export function costTypeOf(activity: Activity) {
   return activity.costType ?? (activity.fee > 0 ? "Paid" : "Free");
 }
 export function costLabel(activity: Activity) {
-  return costTypeOf(activity) === "Paid"
-    ? `Paid · ${formatFee(activity.fee)}`
-    : costTypeOf(activity);
+  const costType = costTypeOf(activity);
+  if (costType === "Paid") return `Paid · ${formatFee(activity.fee)}`;
+  if (costType === "Stipend" && activity.stipend)
+    return `Stipend · ${formatFee(activity.stipend)}`;
+  return costType;
 }
 
 export function isAgeEligible(

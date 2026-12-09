@@ -26,6 +26,12 @@ Open **Sign Up** from the homepage or sign-in page. Enter a fictional date of bi
 
 Teen consent is a proposed enhancement beyond the finalized WBS. Previously stored accounts and example accounts retain their existing access. Requests and decisions use the same browser storage and send no email.
 
+## Demo catalog
+
+The catalog has 45 fictional listings across 17 Dhaka areas, including 30 additions with local illustrated covers. The new schedules are based on the current date in Dhaka, including Friday and Saturday events. Try **Children's Storytelling Session** for a child profile, **Teen Photography Workshop** for a teen, **Software Engineering Internship** for a stipend, or **Digital Literacy for Senior Citizens** for an older participant.
+
+Returning browsers get the new listings and organizers with their existing records. **Reset Demo Data** restores the seeded records and refreshes the relative schedules.
+
 ## Map
 
 The Explore map (WBS 8.1) uses [Leaflet](https://leafletjs.com/) 1.9 and [React Leaflet](https://react-leaflet.js.org/) 5 with OpenStreetMap tiles. It needs no API key, environment variable or backend. The browser loads tiles from `tile.openstreetmap.org`, so the map needs a network connection. List view works offline. Leaflet loads in a separate chunk when Map view or the organizer location picker opens. The browser acceptance script serves tiles from a local fixture, so it doesn’t use the public tile server.

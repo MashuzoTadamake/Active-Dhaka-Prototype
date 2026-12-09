@@ -56,7 +56,11 @@ export function ExplorePage() {
   const viewParam = params.get("view");
   const view =
     viewParam === "map" || viewParam === "split" ? viewParam : "list";
-  const clearFilters = () => setParams(view === "list" ? {} : { view });
+  function clearFilters() {
+    const next = new URLSearchParams(window.location.search);
+    filterKeys.forEach((key) => next.delete(key));
+    setParams(next);
+  }
   const [activeId, setActiveId] = useState<string | null>(null);
   const mapped = results.length - mapGroups(results).unplaced.length;
   function selectFromMap(id: string) {
@@ -90,15 +94,11 @@ export function ExplorePage() {
     budget,
   };
   function update(key: keyof DiscoveryFilters | "view", value: string) {
-    setParams(
-      (previous) => {
-        const next = new URLSearchParams(previous);
-        if (value) next.set(key, value);
-        else next.delete(key);
-        return next;
-      },
-      { replace: true },
-    );
+    // The URL can update before a large result set finishes rendering.
+    const next = new URLSearchParams(window.location.search);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next, { replace: true });
   }
   return (
     <div className="site-container page-content">

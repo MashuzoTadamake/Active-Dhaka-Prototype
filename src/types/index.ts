@@ -31,6 +31,7 @@ export interface Activity {
   startsAt: string;
   endsAt: string;
   fee: number;
+  stipend?: number;
   costType?: "Free" | "Paid" | "Stipend";
   submittedAt?: string;
   approvedAt?: string;

@@ -24,7 +24,9 @@ const browserDate = new Date("2026-12-09T10:00:00+06:00");
 const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
 
 (async () => {
-  const { activities } = await import("../src/data/demo.ts");
+  const { activities, organizers, interestRecords } =
+    await import("../src/data/demo.ts");
+  const { seedAccounts } = await import("../src/lib/accounts.ts");
   const browser = await chromium.launch({
     executablePath: process.env.BROWSER_BIN,
     headless: true,
@@ -146,7 +148,29 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
     // Every result is on the map: grouped markers carry their activity count.
     // The map is really drawn: sized container, loaded tiles, markers, and app styles over Leaflet's.
     const mapRendered = async () => {
-      await page.locator(".leaflet-tile-loaded").first().waitFor();
+      try {
+        await page.waitForFunction(
+          () => document.querySelector(".leaflet-tile-loaded"),
+          undefined,
+          { timeout: 10000 },
+        );
+      } catch (error) {
+        const state = await page.evaluate(() => ({
+          url: location.href,
+          map: document
+            .querySelector(".activity-map")
+            ?.textContent?.slice(0, 250),
+          tiles: document.querySelectorAll(".leaflet-tile").length,
+          errors: document.querySelector(".map-tile-error")?.textContent,
+          notices: [...document.querySelectorAll("[role=status]")]
+            .map((el) => el.textContent)
+            .filter(Boolean),
+        }));
+        throw new Error(
+          `Map never loaded fixture tiles: ${JSON.stringify(state)} · ${exceptions.join(", ")}`,
+          { cause: error },
+        );
+      }
       const map = await page.evaluate(() => {
         const container = document.querySelector(".leaflet-container");
         return {
@@ -271,7 +295,9 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
         await picker.click({ position: { x: 160, y: 120 } });
         await text(/Selected location: 23\.\d+, 90\.\d+/, form);
         const picked = await form.getByLabel("Latitude").inputValue();
-        const box = await picker.locator(".leaflet-marker-icon").boundingBox();
+        const pin = picker.locator(".leaflet-marker-icon");
+        await pin.scrollIntoViewIfNeeded();
+        const box = await pin.boundingBox();
         await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
         await page.mouse.down();
         await page.mouse.move(box.x + 60, box.y + 70, { steps: 8 });
@@ -306,8 +332,28 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
     await text(/Showing activities for every age/);
     await page.getByRole("button", { name: "Map view" }).click();
     await page.waitForURL(/view=map/);
+    await page.evaluate(
+      (legacy) =>
+        localStorage.setItem(
+          "active-dhaka:accounts:v1",
+          JSON.stringify({ accounts: legacy, audit: [] }),
+        ),
+      seedAccounts.filter((person) => !person.id.startsWith("seed-")),
+    );
     await mapRendered();
     await mapMatchesList();
+    await visit(
+      "/explore?view=map&q=Software%20Engineering%20Internship&fee=stipend&maxFee=0",
+    );
+    await mapMatchesList();
+    await page
+      .getByTitle("Software Engineering Internship", { exact: true })
+      .click();
+    const internship = page.locator(".leaflet-popup");
+    await text(/Stipend · ৳10,000/, internship);
+    await internship.getByRole("link", { name: "View details" }).click();
+    await page.waitForURL(origin + "/activities/software-internship-gulshan");
+    await text(/Stipend · ৳10,000/);
     await visit("/admin");
     await text(/Log in as the demo administrator/);
     await registration({
@@ -513,7 +559,7 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
     await page.waitForURL(origin + "/explore");
     // WBS 8.1: List/Map toggle, filter and age sync, overlap, persistence and fallbacks.
     await page.getByRole("button", { name: "Map view" }).click();
-    await page.waitForURL(/view=map/);
+    await page.waitForURL(origin + "/explore?view=map");
     await mapRendered();
     await mapMatchesList();
     // Split view: hovering a card highlights its pin; clicking a pin highlights its card.
@@ -524,16 +570,19 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
     await visible(page.locator(".map-marker.is-active"));
     await page.mouse.move(0, 0);
     await absent(page.locator(".map-marker.is-active"));
+    const areaPill = (name) =>
+      page
+        .getByRole("group", { name: "Zoom map to an area" })
+        .getByRole("button", { name, exact: true });
+    // At a city-wide zoom, nearby pins can overlap. Zoom into the area before choosing one.
+    await page.emulateMedia({ reducedMotion: "reduce" }); // Fly-to needs a running clock.
+    await areaPill("Aftabnagar").click();
     await page.getByTitle(title, { exact: true }).click();
     await visible(
       page.locator(
         `.map-card-slot.is-map-active[data-activity-id="${listing.split("/").pop()}"]`,
       ),
     );
-    const areaPill = (name) =>
-      page
-        .getByRole("group", { name: "Zoom map to an area" })
-        .getByRole("button", { name, exact: true });
     await areaPill("Uttara").click();
     assert.equal(await areaPill("Uttara").getAttribute("aria-pressed"), "true");
     await page.getByRole("button", { name: "Reset Dhaka view" }).click();
@@ -574,11 +623,19 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
     await text("No activities found just yet.");
     await page.getByLabel("Search activities").fill("");
     await page.getByLabel("Temporary age override").fill("14");
+    await page.getByLabel("Search activities").fill("Curiosity Lab");
+    await page.waitForFunction(
+      () =>
+        document.querySelectorAll(".activity-map .leaflet-marker-icon")
+          .length === 1,
+    );
     await mapMatchesList();
     await page.getByTitle("2 activities at this location").click();
     await text("2 activities share this location.", popup);
     await text("Junior robotics discovery", popup);
     await text("Your first webpage", popup);
+    await page.getByLabel("Search activities").fill("");
+    await page.waitForURL(origin + "/explore?view=map");
     await page.reload();
     await page.waitForURL(origin + "/explore?view=map");
     await mapMatchesList();
@@ -660,7 +717,9 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
     await page
       .getByLabel("Exploring for")
       .selectOption({ label: "Fia · age 9" });
-    await visible(page.getByRole("link", { name: title, exact: true }));
+    // Featured cards show the three nearest deadlines, which can change as the seed catalog grows.
+    await text(/Age 9 matches, ordered by the nearest registration deadline/);
+    await visible(page.locator(".featured-section .activity-card"));
     await visit("/explore?view=map");
     await mapMatchesList();
     await visible(page.getByTitle(title, { exact: true }));
@@ -728,9 +787,9 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
       await visible(page.getByRole("heading", { name: heading, exact: true }));
     for (const [label, count] of [
       ["Total users", 8],
-      ["Organizers", 6],
-      ["Total listings", 18],
-      ["Interests recorded", 5],
+      ["Organizers", organizers.length + 1],
+      ["Total listings", activities.length + 3],
+      ["Interests recorded", interestRecords.length + 2],
     ]) {
       const statistic = page
         .locator(".workspace-stats > div")
