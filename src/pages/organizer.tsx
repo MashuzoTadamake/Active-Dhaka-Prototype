@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { Link } from "react-router-dom";
 import { Plus, ShieldCheck } from "lucide-react";
 import { useDemo } from "@/components/demo-context";
@@ -18,8 +25,90 @@ import {
 } from "@/lib/listings";
 import { ActivityImage } from "@/components/activity-image";
 import { coverError, writeCover } from "@/lib/covers";
+import { areaCentre, dhakaCentre, isDhakaPoint } from "@/lib/map";
+import { MapBoundary } from "@/components/map-boundary";
 import { OrganizationFields } from "./accounts";
 import type { Activity, Organizer, PublicationState } from "@/types";
+
+const PickerMap = lazy(() =>
+  import("@/components/activity-map").then((m) => ({ default: m.PickerMap })),
+);
+
+function LocationField({
+  activity,
+  area,
+}: {
+  activity?: Activity;
+  area: string;
+}) {
+  const [lat, setLat] = useState(activity?.latitude?.toString() ?? "");
+  const [lng, setLng] = useState(activity?.longitude?.toString() ?? "");
+  const point: [number, number] | undefined =
+    lat && lng && isDhakaPoint(Number(lat), Number(lng))
+      ? [Number(lat), Number(lng)]
+      : undefined;
+  return (
+    <fieldset className="workflow-wide location-picker">
+      <legend>Venue location on the map (optional)</legend>
+      <p>
+        Click the map to place the venue, then drag the marker to adjust it.
+        Without a location, the listing appears at the centre of a known Dhaka
+        area.
+      </p>
+      <MapBoundary
+        fallback={
+          <p className="filter-error" role="alert">
+            The map could not load. Enter the coordinates below instead.
+          </p>
+        }
+      >
+        <Suspense
+          fallback={
+            <p className="map-loading" role="status">
+              Loading map…
+            </p>
+          }
+        >
+          <PickerMap
+            point={point}
+            centre={areaCentre(area) ?? dhakaCentre}
+            onPick={(picked) => {
+              setLat(picked.lat.toFixed(6));
+              setLng(picked.lng.toFixed(6));
+            }}
+          />
+        </Suspense>
+      </MapBoundary>
+      <div className="location-picker-fields">
+        <label>
+          Latitude
+          <Input
+            name="latitude"
+            inputMode="decimal"
+            value={lat}
+            onChange={(event) => setLat(event.target.value)}
+          />
+        </label>
+        <label>
+          Longitude
+          <Input
+            name="longitude"
+            inputMode="decimal"
+            value={lng}
+            onChange={(event) => setLng(event.target.value)}
+          />
+        </label>
+      </div>
+      <p className="location-picker-status" role="status">
+        {point
+          ? `Selected location: ${lat}, ${lng}`
+          : lat || lng
+            ? "Enter a location inside Dhaka (latitude 23.6–24, longitude 90.2–90.6)."
+            : "No location selected."}
+      </p>
+    </fieldset>
+  );
+}
 
 function ActivityForm({
   activity,
@@ -168,6 +257,10 @@ function ActivityForm({
               maxLength={120}
             />
           </label>
+          <LocationField
+            activity={activity}
+            area={activity?.neighborhood ?? organizer.neighborhood}
+          />
           <label>
             Starts at
             <Input

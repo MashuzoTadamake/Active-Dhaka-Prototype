@@ -16,6 +16,7 @@ import {
   formatDate,
   costLabel,
 } from "@/lib/activities";
+import { activityPosition } from "@/lib/map";
 import type { Activity } from "@/types";
 
 const queues = [
@@ -96,6 +97,16 @@ function ListingReview({
           <div>
             <dt>Venue</dt>
             <dd>{activity.venue ?? "Not provided"}</dd>
+          </div>
+          <div>
+            <dt>Map location</dt>
+            <dd>
+              {activityPosition(activity)?.exact
+                ? `${activity.latitude}, ${activity.longitude}`
+                : activityPosition(activity)
+                  ? `Centre of ${activity.neighborhood} (no exact venue)`
+                  : "Not shown on the map"}
+            </dd>
           </div>
           <div>
             <dt>Starts (Dhaka time)</dt>

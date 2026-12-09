@@ -5,6 +5,7 @@ import {
   submissions,
 } from "../data/demo.ts";
 import { dhakaDateKey } from "./activities.ts";
+import { isDhakaPoint } from "./map.ts";
 import type { Activity, CategoryId } from "../types/index.ts";
 
 export const demoOrganizer = organizers.find(
@@ -26,7 +27,16 @@ export function mergeListings(changes: Activity[]): Activity[] {
   const catalog = new Map<string, Activity>(
     seedListings.map((activity) => [activity.id, activity]),
   );
-  for (const activity of changes) catalog.set(activity.id, activity);
+  for (const activity of changes) {
+    // Listings stored before map support keep their seeded venue location.
+    const seed = catalog.get(activity.id);
+    catalog.set(
+      activity.id,
+      isDhakaPoint(activity.latitude, activity.longitude)
+        ? activity
+        : { ...activity, latitude: seed?.latitude, longitude: seed?.longitude },
+    );
+  }
   return [...catalog.values()];
 }
 
@@ -130,6 +140,8 @@ export function parseListingForm(
   const costType = field("costType");
   const fee = costType === "Paid" ? Number(field("fee")) : 0;
   const availableSeats = Number(field("capacity"));
+  const latitude = field("latitude");
+  const longitude = field("longitude");
   if (!title || !description || !neighborhood || !venue || !category)
     return {
       error: "Enter a title, description, category, area and venue.",
@@ -183,12 +195,22 @@ export function parseListingForm(
     return {
       error: "Enter a whole number of available seats, 0 or more.",
     } as const;
+  if (
+    (latitude || longitude) &&
+    !isDhakaPoint(Number(latitude), Number(longitude))
+  )
+    return {
+      error:
+        "Choose the venue on the map, or enter a latitude from 23.6 to 24 and a longitude from 90.2 to 90.6.",
+    } as const;
   const activity: Activity = {
     id: previous?.id ?? `activity-${crypto.randomUUID()}`,
     title,
     description,
     neighborhood,
     venue,
+    latitude: latitude ? +Number(latitude).toFixed(6) : undefined,
+    longitude: longitude ? +Number(longitude).toFixed(6) : undefined,
     categoryId: category.id,
     startsAt,
     endsAt,

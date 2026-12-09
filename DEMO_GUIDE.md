@@ -22,7 +22,7 @@ To start over, open a workspace such as **My activities**, choose **Reset Demo D
 ## 2. Create and review a listing
 
 5. **5.1 Organizer registration and profile.** Register `workshop@example.invalid` as an **Organizer** with an adult birthday. Use **Riverside Demo Arts**, type **academy**, area **Aftabnagar**, and a fictional phone. First try age 17 to show the restriction. Log in as the organizer. Open **Edit organizer profile**, change the organization name, and save. The account role is fixed.
-6. **2.1 Create a listing.** In **My dashboard**, choose **Create activity**. Enter **Riverside Printmaking Workshop**, type **Arts and Music**, area **Aftabnagar**, venue **Fictional Riverside Studio**, ages 8–30, a future Wednesday with a start and end time, 9 available seats, and a future deadline before it starts. Choose **Paid** and enter 150 BDT. In the description, include “Explore linocut patterns with a fictional studio.” Try a maximum age below the minimum or a deadline before today to show validation.
+6. **2.1 Create a listing.** In **My dashboard**, choose **Create activity**. Enter **Riverside Printmaking Workshop**, type **Arts and Music**, area **Aftabnagar**, venue **Fictional Riverside Studio** (optionally click its spot on the venue map), ages 8–30, a future Wednesday with a start and end time, 9 available seats, and a future deadline before it starts. Choose **Paid** and enter 150 BDT. In the description, include “Explore linocut patterns with a fictional studio.” Try a maximum age below the minimum or a deadline before today to show validation.
 7. **2.3 Cover image upload.** Select a JPEG or PNG of at most 2 MB and show the preview. A GIF or oversized file produces an error. Submit. The organizer sees **Pending**. Copy the details URL from **My Listings**. Open that URL signed out to show that a guest cannot see it.
 8. **6.1 Listing approval queue.** Log in as Administrator. Open **My dashboard**. The queue shows the organizer, type, and submission date. Open **Review listing details**. Try **Reject listing** with an empty reason, then reject it with “Clarify the fictional venue.” The organizer can now see that reason. Edit the listing, remove or replace the cover, and resubmit. Switch to Administrator and **Approve and publish**. Show the listing is now public in Explore.
 9. **5.2 My Listings dashboard.** As the owner, show the **Approved** filter, remaining seats, and interested count. Log in as the seeded organizer to show that this listing and its leads appear only for its owner.
@@ -35,6 +35,18 @@ To start over, open a workspace such as **My activities**, choose **Reset Demo D
 13. **4.2 Expression of interest with age-tier contact rules.** Mark **Interested** as the adult and again as the seeded teen. Log in as the guardian, select Fia and mark **Interested** on her behalf. Show the interest count rise once per profile. Choose **Withdraw interest** as the teen after showing the organizer’s view. No booking is made.
 14. **5.3 Interest leads per listing.** As the owner, expand **Interest leads**. Show the recent timestamps, adult name/email/phone, teen first name and age, and child first name and age with the guardian’s name/email/phone. Mark one entry **Contacted** and refresh. The teen’s entry disappears after withdrawal.
 15. **2.2 Edit, close and deactivate listings.** Create another fictional listing with 0 available seats, then approve it as Administrator. As the owner, use **Close listing** and confirm. Its direct URL shows **Closed**, and it is absent from discovery. **Deactivate listing** and confirm. It remains in **My Listings**, but ordinary visitors cannot open its URL.
+
+## 3a. Interactive map (WBS 8.1)
+
+Use one to two minutes after step 11. This needs an internet connection for the OpenStreetMap tiles.
+
+1. As the adult participant, open **Explore activities** and choose **Map view**. The map opens on Dhaka with colour-coded markers and a legend. Zoom and drag to show it is interactive.
+2. Choose **Arts and Music**, then **Aftabnagar**. The markers update with the result count. **Clear filters** keeps the map open.
+3. Set **Temporary age override** to 14. The two Uttara listings at the fictional Curiosity Lab share one marker labelled **2**. Open it to show both, then choose **Use profile age**.
+4. Open the **Riverside Printmaking Workshop** marker. Point out the cover, type, ages, venue, date, and cost, then choose **View details**. Use the browser Back button to return to the map.
+5. As the organizer, **Edit listing** to show **Venue location on the map**. Click the map, drag the marker, and point out the coordinates. Resubmitting sends the listing back to **Pending**. The administrator sees the **Map location** in the review. The marker returns after approval.
+
+If the venue has a slow or blocked network connection, the map shows that tiles could not load. The markers still work, and **List view** has every result.
 
 ## 4. Finish with administration
 
