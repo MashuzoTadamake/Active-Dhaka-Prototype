@@ -67,8 +67,20 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
       await page.getByLabel("Email", { exact: true }).fill(email);
       await page.getByLabel("Demo password").fill(secret);
       await page.getByRole("button", { name: "Log in", exact: true }).click();
-      if (valid) await page.waitForURL(origin + "/");
-      else await text("Unable to log in with those demo credentials.");
+      if (valid) {
+        const path =
+          email === addresses.admin
+            ? "/admin"
+            : email === addresses.guardian
+              ? "/profile"
+              : [addresses.organizer, addresses.other].includes(email)
+                ? "/organizer"
+                : "/";
+        await page.waitForURL(origin + path);
+      } else
+        await text(
+          /Unable to log in with those demo credentials|This demo account is suspended/,
+        );
     };
     const registration = async ({
       name,
@@ -79,14 +91,37 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
       expected,
     }) => {
       await visit("/register");
-      await page.getByLabel("Fictional name").fill(name);
-      await page.getByLabel("Date of birth").fill(dob(age));
+      await page.getByLabel("Date of birth", { exact: true }).fill(dob(age));
       await text(
         new RegExp(
           `Age ${age} · ${age < 13 ? "Child" : age < 18 ? "Teen" : "Adult"}`,
         ),
       );
-      await page.getByLabel("Account type").selectOption(role);
+      const next = page.getByRole("button", { name: "Continue", exact: true });
+      await next.click();
+      await next.click();
+      if (age < 13) {
+        await text(expected);
+        return;
+      }
+      if (age < 18 && role !== "participant") {
+        assert.equal(
+          await page
+            .getByRole("radio", { name: /^Organizer|^Guardian/ })
+            .count(),
+          0,
+        );
+        return;
+      }
+      await page
+        .getByRole("radio", { name: new RegExp(`^${role}`, "i") })
+        .check();
+      await next.click();
+      await page.getByLabel("Fictional name").fill(name);
+      if (age < 18)
+        await page
+          .getByLabel("Guardian email")
+          .fill("samira.guardian@example.invalid");
       if (role === "organizer") {
         await page
           .getByLabel("Organization name")
@@ -98,7 +133,11 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
       if (await phone.count()) await phone.fill("01XXX-000-401");
       await page.getByLabel("Email", { exact: true }).fill(email);
       await page.getByLabel("Demo password").fill(secret);
-      await page.getByRole("button", { name: "Create demo account" }).click();
+      await page
+        .getByRole("button", {
+          name: age < 18 ? "Request guardian approval" : "Create demo account",
+        })
+        .click();
       if (secret.length < 8)
         assert.equal(
           await page
@@ -106,7 +145,11 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
             .evaluate((input) => input.validity.tooShort),
           true,
         );
-      else await text(expected || /Demo account created/);
+      else
+        await text(
+          expected ||
+            (age < 18 ? "Pending Guardian Approval" : "Demo account created"),
+        );
     };
     const markers = page.locator(".activity-map .leaflet-marker-icon");
     // Every result is on the map: grouped markers carry their activity count.
@@ -280,7 +323,7 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
       name: "Fictional Child",
       email: "minor@example.invalid",
       age: 10,
-      expected: /Children under 13 need a guardian/,
+      expected: /Children under 13 need a parent or guardian/,
     });
     await registration({
       name: "Fictional Teen",
@@ -608,7 +651,7 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
     const addChild = async (name, age) => {
       await page.getByRole("button", { name: "Add child profile" }).click();
       await page.getByLabel("Fictional first name").fill(name);
-      await page.getByLabel("Date of birth").fill(dob(age));
+      await page.getByLabel("Date of birth", { exact: true }).fill(dob(age));
       await page.getByRole("button", { name: "Save child profile" }).click();
       if (age >= 13) {
         await text(/child under 13/);

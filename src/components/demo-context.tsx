@@ -22,6 +22,7 @@ import {
   sessionDuration,
   sessionAccount,
   loginAccount,
+  decideTeenConsent,
   readAccounts,
   registerAccount,
   organizationFrom,
@@ -160,6 +161,10 @@ function useDemoState() {
   const [demoVersion, setDemoVersion] = useState(0);
   const [storageNotice, setStorageNotice] = useState("");
   const [activityNotice, setActivityNotice] = useState("");
+  const [sessionEnded, setSessionEnded] = useState(false);
+  const sessionExpired =
+    sessionEnded ||
+    Boolean(session && Date.now() - session.lastActive >= sessionDuration);
   const account = sessionAccount(accounts, session);
   const role = account?.role;
   const childProfiles =
@@ -213,6 +218,7 @@ function useDemoState() {
   }
   function logout() {
     updateSession(null);
+    setSessionEnded(false);
     setAgeOverride("");
   }
   useEffect(() => {
@@ -221,6 +227,7 @@ function useDemoState() {
     const timer = setInterval(() => {
       if (Date.now() - lastActive >= sessionDuration) {
         setSession(null);
+        setSessionEnded(true);
         setActivityNotice("Your demo session expired. Log in to continue.");
       }
     }, 1_000);
@@ -228,6 +235,7 @@ function useDemoState() {
       const now = Date.now();
       if (now - lastActive >= sessionDuration) {
         setSession(null);
+        setSessionEnded(true);
         return;
       }
       if (now - lastActive >= 1_000 && session) {
@@ -250,12 +258,14 @@ function useDemoState() {
     };
   }, [session, account]);
 
-  function login(email: string, password: string) {
-    const found = loginAccount(accounts, email, password);
-    if (!found) return "Unable to log in with those demo credentials.";
-    updateSession({ accountId: found.id, lastActive: Date.now() });
-    setAgeOverride("");
-    return "";
+  function login(email: string, password: string, guardianOnly: boolean) {
+    const result = loginAccount(accounts, email, password, guardianOnly);
+    if (result.account) {
+      updateSession({ accountId: result.account.id, lastActive: Date.now() });
+      setSessionEnded(false);
+      setAgeOverride("");
+    }
+    return result;
   }
   function saveAccounts(next: Account[], history = audit) {
     setAccountData({ accounts: next, audit: history });
@@ -263,9 +273,30 @@ function useDemoState() {
   }
   function register(form: FormData) {
     const result = registerAccount(form, accounts);
-    if (!result.account) return result.error;
-    saveAccounts([...accounts, result.account]);
-    return "";
+    if (result.account)
+      saveAccounts([
+        ...accounts.filter((person) => person.id !== result.account.id),
+        result.account,
+      ]);
+    return result;
+  }
+  const teenRequests =
+    role === "guardian"
+      ? accounts.filter(
+          (person) => person.teenConsent?.guardianAccountId === account?.id,
+        )
+      : [];
+  function reviewTeenConsent(id: string, decision: "approved" | "rejected") {
+    const updated = decideTeenConsent(
+      account,
+      accounts.find((person) => person.id === id),
+      decision,
+    );
+    if (!updated) return false;
+    saveAccounts(
+      accounts.map((person) => (person.id === id ? updated : person)),
+    );
+    return true;
   }
   function setActiveChild(id: string) {
     if (!account || (id && !childProfiles.some((child) => child.id === id)))
@@ -486,6 +517,7 @@ function useDemoState() {
     setAccountData({ accounts: seedAccounts, audit: [] });
     setChanges([]);
     setSession(null);
+    setSessionEnded(false);
     setSelectedChildren({});
     setAgeOverride("");
     setCollections(
@@ -526,10 +558,14 @@ function useDemoState() {
     login,
     logout,
     register,
+    teenRequests,
+    reviewTeenConsent,
+    sessionExpired,
     updateOrganization,
     setSuspended,
     expireSession: () => {
       updateSession(null);
+      setSessionEnded(true);
       setAgeOverride("");
       setActivityNotice("Your demo session expired. Log in to continue.");
     },

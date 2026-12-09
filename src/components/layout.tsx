@@ -240,7 +240,9 @@ export function Layout() {
           </nav>
         )}
       </header>
-      <ProfileSwitcher />
+      {location.pathname !== "/login" && location.pathname !== "/register" && (
+        <ProfileSwitcher />
+      )}
       {storageNotice && (
         <div className="storage-notice" role="status">
           {storageNotice}

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DemoNote, PageHeading } from "@/components/page-parts";
 import { categories } from "@/data/demo";
-import { ageBracket } from "@/lib/accounts";
+import { accountStatus, accountStatusLabels, ageBracket } from "@/lib/accounts";
 import { listingStatus } from "@/lib/listings";
 import { ActivityImage } from "@/components/activity-image";
 import { Input } from "@/components/ui/input";
@@ -303,7 +303,7 @@ function AccountManagement() {
         (role === "user"
           ? person.role !== "organizer" && person.role !== "admin"
           : person.role === role)) &&
-      (!status || Boolean(person.suspended) === (status === "suspended")) &&
+      (!status || accountStatus(person) === status) &&
       `${person.displayName} ${person.email ?? ""} ${person.organization?.name ?? ""}`
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
@@ -343,6 +343,8 @@ function AccountManagement() {
             <option value="">All statuses</option>
             <option value="active">Active</option>
             <option value="suspended">Suspended</option>
+            <option value="pending">Pending Guardian Approval</option>
+            <option value="rejected">Guardian Consent Rejected</option>
           </select>
         </div>
       </div>
@@ -358,7 +360,7 @@ function AccountManagement() {
             <details className="workflow-details">
               <summary>
                 {person.displayName} ·{" "}
-                {person.suspended ? "Suspended" : "Active"}
+                {accountStatusLabels[accountStatus(person)]}
               </summary>
               <dl className="workflow-facts">
                 <div>
@@ -377,6 +379,16 @@ function AccountManagement() {
                   <dt>Age bracket</dt>
                   <dd>{ageBracket(person.age)}</dd>
                 </div>
+                {person.teenConsent && (
+                  <div>
+                    <dt>Guardian consent</dt>
+                    <dd>
+                      {person.teenConsent.status === "approved"
+                        ? "Approved"
+                        : accountStatusLabels[person.teenConsent.status]}
+                    </dd>
+                  </div>
+                )}
                 {person.organization && (
                   <div>
                     <dt>Organization</dt>
@@ -470,6 +482,23 @@ function PlatformStatistics() {
           <span>Interests recorded</span>
         </div>
       </div>
+      <p className="profile-section-empty">
+        Teen consent · Pending{" "}
+        {
+          users.filter((person) => person.teenConsent?.status === "pending")
+            .length
+        }{" "}
+        · Approved{" "}
+        {
+          users.filter((person) => person.teenConsent?.status === "approved")
+            .length
+        }{" "}
+        · Rejected{" "}
+        {
+          users.filter((person) => person.teenConsent?.status === "rejected")
+            .length
+        }
+      </p>
       <Card className="workflow-panel">
         <h3>Users and most popular activity type by age bracket</h3>
         <dl className="workflow-facts">

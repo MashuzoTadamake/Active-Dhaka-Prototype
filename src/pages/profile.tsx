@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { ArrowUpRight, Bookmark, Heart, MapPin, Users } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DemoNote, PageHeading } from "@/components/page-parts";
 import { ActivityCard } from "@/components/activity-card";
-import { ageBracket } from "@/lib/accounts";
+import { accountStatusLabels, ageBracket } from "@/lib/accounts";
+import { formatDate } from "@/lib/activities";
 import { useDemo } from "@/components/demo-context";
 
 export function ProfilePage() {
@@ -17,6 +18,8 @@ export function ProfilePage() {
     account,
     profile,
     childProfiles,
+    teenRequests,
+    reviewTeenConsent,
     activeChildId,
     setActiveChild,
     saveChild,
@@ -26,6 +29,13 @@ export function ProfilePage() {
   const [editing, setEditing] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const { hash } = useLocation();
+  const consentHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (hash === "#teen-consent" && role === "guardian")
+      consentHeading.current?.focus();
+  }, [hash, role]);
+  const [consentNotice, setConsentNotice] = useState("");
   const child = childProfiles.find((person) => person.id === editing);
   if (!account)
     return (
@@ -190,6 +200,85 @@ export function ProfilePage() {
               {notice}
             </p>
           )}
+        </section>
+      )}
+      {guard && (
+        <section className="dashboard-section" id="teen-consent">
+          <h2 ref={consentHeading} tabIndex={-1}>
+            Teen consent requests
+          </h2>
+          <p className="guardian-intro">
+            Review requests sent to your fictional guardian account. Decisions
+            only update Demo Mode in this browser.
+          </p>
+          {consentNotice && (
+            <p className="workflow-notice" role="status">
+              {consentNotice}
+            </p>
+          )}
+          {!teenRequests.length && <p>No teen consent requests yet.</p>}
+          <div className="workflow-list">
+            {[...teenRequests].reverse().map((teen) => {
+              const consent = teen.teenConsent!;
+              return (
+                <Card key={teen.id} className="workflow-panel">
+                  <div className="workflow-row">
+                    <div>
+                      <h3>{teen.displayName}</h3>
+                      <p>
+                        {teen.email} · Age {teen.age}
+                      </p>
+                    </div>
+                    <Badge>
+                      {consent.status === "approved"
+                        ? "Approved"
+                        : accountStatusLabels[consent.status]}
+                    </Badge>
+                  </div>
+                  <p>
+                    Requested{" "}
+                    {formatDate(consent.requestedAt, {
+                      year: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                    {consent.decidedAt &&
+                      ` · Reviewed ${formatDate(consent.decidedAt, { year: "numeric", hour: "2-digit", minute: "2-digit" })}`}
+                  </p>
+                  {teen.suspended && <p>This account is suspended.</p>}
+                  {consent.status === "pending" && !teen.suspended && (
+                    <div className="workflow-actions">
+                      <Button
+                        size="sm"
+                        onClick={() =>
+                          setConsentNotice(
+                            reviewTeenConsent(teen.id, "approved")
+                              ? `Consent approved for ${teen.firstName}. They can now sign in.`
+                              : "This request is no longer available.",
+                          )
+                        }
+                      >
+                        Approve request
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          setConsentNotice(
+                            reviewTeenConsent(teen.id, "rejected")
+                              ? `Consent rejected for ${teen.firstName}. Their account remains inactive.`
+                              : "This request is no longer available.",
+                          )
+                        }
+                      >
+                        Reject request
+                      </Button>
+                    </div>
+                  )}
+                </Card>
+              );
+            })}
+          </div>
         </section>
       )}
       <div className="profile-discovery-links">

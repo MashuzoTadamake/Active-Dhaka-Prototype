@@ -1,4 +1,7 @@
 import {
+  accountStatus,
+  decideTeenConsent,
+  demoBirthday,
   ageBracket,
   ageOn,
   canLogin,
@@ -560,15 +563,17 @@ test("WBS demo registration and sessions enforce age, duplicate email, and seven
     undefined,
   );
   assert.equal(
-    loginAccount([{ ...adult, suspended: true }], adult.email!, demoPassword),
+    loginAccount([{ ...adult, suspended: true }], adult.email!, demoPassword)
+      .account,
     undefined,
   );
   assert.equal(
-    loginAccount(seedAccounts, adult.email!, "another-demo-password"),
+    loginAccount(seedAccounts, adult.email!, "another-demo-password").account,
     undefined,
   );
   assert.equal(
-    loginAccount(seedAccounts, adult.email!.toUpperCase(), demoPassword),
+    loginAccount(seedAccounts, adult.email!.toUpperCase(), demoPassword)
+      .account,
     adult,
   );
   const form = new FormData();
@@ -764,4 +769,92 @@ test("WBS 8.1 organizer coordinates validate, save, and survive legacy storage",
     [merged.latitude, merged.longitude],
     [seed.latitude, seed.longitude],
   );
+});
+
+test("registration birthdays are exact on the Dhaka calendar, including leap day", () => {
+  const today = "2026-12-10";
+  assert.equal(ageOn("2013-12-10", today), 13);
+  assert.equal(ageOn("2013-12-11", today), 12);
+  assert.equal(ageOn("2008-12-10", today), 18);
+  assert.equal(ageOn("2008-12-11", today), 17);
+  assert.equal(ageOn("2026-12-11", today), null);
+  assert.equal(ageOn("2012-02-30", today), null);
+  assert.equal(ageOn(demoBirthday(13, "2028-02-29"), "2028-02-29"), 13);
+  assert.deepEqual(
+    [10, 12, 13, 16, 17, 18, 25].map((age) =>
+      ageOn(demoBirthday(age, today), today),
+    ),
+    [10, 12, 13, 16, 17, 18, 25],
+  );
+});
+
+test("only the linked active guardian can decide a teen request, including retry after rejection", () => {
+  const guardian = seedAccounts.find((person) => person.role === "guardian")!;
+  const teenForm = new FormData();
+  for (const [key, value] of Object.entries({
+    name: "Teen Demo",
+    email: "sample.teen@example.invalid",
+    role: "participant",
+    dateOfBirth: demoBirthday(16),
+    password: demoPassword,
+  }))
+    teenForm.set(key, value);
+  assert.match(
+    registerAccount(teenForm, seedAccounts).error!,
+    /active fictional guardian/,
+  );
+  teenForm.set("guardianEmail", guardian.email!);
+  for (const role of ["guardian", "organizer", "admin"]) {
+    teenForm.set("role", role);
+    assert.ok(registerAccount(teenForm, seedAccounts).error);
+  }
+  teenForm.set("role", "participant");
+  const teen = registerAccount(teenForm, seedAccounts).account!;
+  assert.equal(accountStatus(teen), "pending");
+  assert.match(
+    loginAccount([teen], teen.email!, demoPassword).error!,
+    /Pending Guardian Approval/,
+  );
+  assert.equal(
+    sessionAccount([teen], { accountId: teen.id, lastActive: Date.now() }),
+    undefined,
+  );
+  assert.equal(decideTeenConsent(teen, teen, "approved"), null);
+  assert.equal(
+    decideTeenConsent({ ...guardian, id: "other" }, teen, "approved"),
+    null,
+  );
+  assert.equal(
+    decideTeenConsent({ ...guardian, suspended: true }, teen, "approved"),
+    null,
+  );
+  const rejected = decideTeenConsent(guardian, teen, "rejected")!;
+  assert.equal(accountStatus(rejected), "rejected");
+  assert.equal(
+    loginAccount([rejected], teen.email!, demoPassword).canRetry,
+    true,
+  );
+  assert.match(
+    registerAccount(teenForm, [...seedAccounts, rejected]).error!,
+    /already uses/,
+  );
+  teenForm.set("retry", "true");
+  teenForm.set("dateOfBirth", demoBirthday(17));
+  assert.match(
+    registerAccount(teenForm, [...seedAccounts, rejected]).error!,
+    /already uses/,
+  );
+  teenForm.set("dateOfBirth", demoBirthday(16));
+  const retried = registerAccount(teenForm, [
+    ...seedAccounts,
+    rejected,
+  ]).account!;
+  assert.equal(retried.id, teen.id);
+  assert.equal(accountStatus(retried), "pending");
+  const approved = decideTeenConsent(guardian, retried, "approved")!;
+  assert.equal(
+    loginAccount([approved], teen.email!, demoPassword).account,
+    approved,
+  );
+  assert.equal(decideTeenConsent(guardian, approved, "rejected"), null);
 });

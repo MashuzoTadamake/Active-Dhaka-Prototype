@@ -16,6 +16,16 @@ npm run preview
 
 The shared public password for the fictional accounts is `ActiveDemo2026`. Pick an example on **Demo login** or create a fictional account using an address such as `name@example.invalid`. Use X placeholders in phone numbers. **Reset Demo Data** in the workspace sidebar restores the starting examples. See [DEMO_GUIDE.md](DEMO_GUIDE.md) for the presentation and [WBS_COMPLIANCE.md](WBS_COMPLIANCE.md) for acceptance evidence.
 
+## Registration and demo sign-in
+
+Open **Demo login → Create an account**. Enter a fictional birthday or choose one of five **Try** examples. The registration steps calculate the age on the Dhaka calendar and show the account options for that age.
+
+- **Under 13:** Create or sign in to an adult guardian account, then add a linked child profile from the guardian dashboard. A child profile has no login.
+- **13–17:** Enter an existing fictional guardian’s email from this browser. Use `samira.guardian@example.invalid` for the seeded demo. The request appears in that guardian’s **Teen consent requests** section. Approval enables sign-in. Rejection keeps the account inactive and exposes a retry link after a valid sign-in attempt.
+- **18 and over:** Choose Participant, Organizer or Guardian. Login opens the account’s dashboard or the participant feed automatically. The example picker includes the existing administrator and teen accounts.
+
+Teen consent is a proposed enhancement beyond the finalized WBS. Previously stored accounts and example accounts retain their existing access. Requests and decisions use the same browser storage and send no email.
+
 ## Map
 
 The Explore map (WBS 8.1) uses [Leaflet](https://leafletjs.com/) 1.9 and [React Leaflet](https://react-leaflet.js.org/) 5 with OpenStreetMap tiles. It needs no API key, environment variable or backend. The browser loads tiles from `tile.openstreetmap.org`, so the map needs a network connection. List view works offline. Leaflet loads in a separate chunk when Map view or the organizer location picker opens. The browser acceptance script serves tiles from a local fixture, so it doesn’t use the public tile server.
@@ -28,7 +38,7 @@ The Explore map (WBS 8.1) uses [Leaflet](https://leafletjs.com/) 1.9 and [React 
 | `src/components` | Shared design components, shell, activity cards, the Leaflet map and browser demo state. |
 | `src/lib` | Account, listing, discovery and map placement rules, collection persistence, and cover storage. |
 | `src/data/demo.ts` | Fictional starting listings, organizers and sample interactions. |
-| `tests` | Node assertions and a browser acceptance script. |
+| `tests` | Node assertions and two browser acceptance scripts. |
 | `public/images` | Local cover images and category defaults. |
 
 ## Browser acceptance checks
@@ -41,6 +51,8 @@ PLAYWRIGHT_MODULE=/path/to/playwright-core \
 BROWSER_BIN=/path/to/chromium \
 node tests/browser-check.cjs
 ```
+
+Use the same browser settings with `node tests/registration-check.cjs` for the age and consent scenarios. Set `SCREENSHOT_DIR=docs/registration` to refresh the four screenshots.
 
 ## Deploy to Vercel
 

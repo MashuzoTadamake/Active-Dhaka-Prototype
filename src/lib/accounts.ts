@@ -25,6 +25,12 @@ export interface Account extends UserProfile {
   dateOfBirth?: string;
   suspended?: boolean;
   organization?: Organizer;
+  teenConsent?: {
+    guardianAccountId: string;
+    status: "pending" | "approved" | "rejected";
+    requestedAt: string;
+    decidedAt?: string;
+  };
 }
 export interface Session {
   accountId: string;
@@ -81,10 +87,17 @@ export const seedAccounts: Account[] = [
   },
 ];
 
-export function ageOn(
-  dateOfBirth: string,
-  today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Dhaka" }),
-) {
+export function todayInDhaka() {
+  return new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Dhaka" });
+}
+
+export function demoBirthday(age: number, today = todayInDhaka()) {
+  const year = Number(today.slice(0, 4)) - age;
+  const birthday = `${year}${today.slice(4)}`;
+  return ageOn(birthday, today) === null ? `${year}-02-28` : birthday;
+}
+
+export function ageOn(dateOfBirth: string, today = todayInDhaka()) {
   const parsed = new Date(dateOfBirth + "T00:00:00Z");
   if (
     !/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth) ||
@@ -105,19 +118,77 @@ export function ageBracket(age: number) {
 export function canLogin(account: Account) {
   return !account.guardianId && account.age >= 13 && Boolean(account.email);
 }
+export const accountStatusLabels = {
+  active: "Active",
+  pending: "Pending Guardian Approval",
+  rejected: "Guardian Consent Rejected",
+  suspended: "Suspended",
+};
+export function accountStatus(
+  account: Account,
+): keyof typeof accountStatusLabels {
+  if (account.suspended) return "suspended";
+  const status = account.teenConsent?.status;
+  return status === "pending" || status === "rejected" ? status : "active";
+}
 export function loginAccount(
   accounts: Account[],
   email: string,
   password: string,
+  guardianOnly = false,
 ) {
-  return accounts.find(
-    (account) =>
-      canLogin(account) &&
-      !account.suspended &&
-      account.email === email.trim().toLowerCase() &&
-      password === demoPassword,
+  const account = accounts.find(
+    (person) => canLogin(person) && person.email === email.trim().toLowerCase(),
   );
+  if (!account || password !== demoPassword)
+    return { error: "Unable to log in with those demo credentials." } as const;
+  const status = accountStatus(account);
+  if (status === "suspended")
+    return { error: "This demo account is suspended." } as const;
+  if (status === "pending")
+    return {
+      error:
+        "Pending Guardian Approval. Ask your guardian to review the request in their demo dashboard.",
+    } as const;
+  if (status === "rejected")
+    return {
+      error:
+        "Guardian consent was rejected. Submit a new request to try again.",
+      canRetry: true,
+    } as const;
+  if (guardianOnly && account.role !== "guardian")
+    return {
+      error: "Use a guardian account to continue with this demo.",
+    } as const;
+  return { account } as const;
 }
+
+export function decideTeenConsent(
+  guardian: Account | undefined,
+  teen: Account | undefined,
+  decision: "approved" | "rejected",
+  now = new Date(),
+) {
+  if (
+    guardian?.role !== "guardian" ||
+    guardian.age < 18 ||
+    guardian.suspended ||
+    !teen?.teenConsent ||
+    teen.teenConsent.guardianAccountId !== guardian.id ||
+    teen.teenConsent.status !== "pending" ||
+    teen.suspended
+  )
+    return null;
+  return {
+    ...teen,
+    teenConsent: {
+      ...teen.teenConsent,
+      status: decision,
+      decidedAt: now.toISOString(),
+    },
+  };
+}
+
 export function sessionAccount(
   accounts: Account[],
   session: Session | null,
@@ -134,7 +205,7 @@ export function sessionAccount(
     (account) =>
       account.id === session.accountId &&
       canLogin(account) &&
-      !account.suspended,
+      accountStatus(account) === "active",
   );
 }
 function fictionalPhone(value: string) {
@@ -189,7 +260,15 @@ export function registerAccount(form: FormData, accounts: Account[]) {
     return {
       error: "Enter a fictional email, such as name@example.invalid.",
     } as const;
-  if (accounts.some((account) => account.email === email))
+  const existing = accounts.find((account) => account.email === email);
+  const retry =
+    existing?.teenConsent?.status === "rejected" &&
+    !existing.suspended &&
+    age < 18 &&
+    existing.dateOfBirth === dateOfBirth &&
+    role === "participant" &&
+    form.get("retry") === "true";
+  if (existing && !retry)
     return { error: "An account already uses that email." } as const;
   if (String(form.get("password") ?? "").length < 8)
     return {
@@ -199,7 +278,25 @@ export function registerAccount(form: FormData, accounts: Account[]) {
     return {
       error: `Use the fictional demo password ${demoPassword}.`,
     } as const;
-  const id = crypto.randomUUID();
+  const guardianEmail = String(form.get("guardianEmail") ?? "")
+    .trim()
+    .toLowerCase();
+  const guardian =
+    age < 18
+      ? accounts.find(
+          (person) =>
+            person.email === guardianEmail &&
+            person.role === "guardian" &&
+            person.age >= 18 &&
+            !person.suspended,
+        )
+      : undefined;
+  if (age < 18 && !guardian)
+    return {
+      error:
+        "Enter the email of an active fictional guardian account in this browser. You can use samira.guardian@example.invalid.",
+    } as const;
+  const id = retry ? existing.id : crypto.randomUUID();
   const organization =
     role === "organizer" ? organizationFrom(form, id) : undefined;
   if (organization === null)
@@ -219,12 +316,19 @@ export function registerAccount(form: FormData, accounts: Account[]) {
     email,
     age,
     role,
-    firstName: name.split(/\s+/)[0],
-    displayName: name,
+    firstName: retry ? existing.firstName : name.split(/\s+/)[0],
+    displayName: retry ? existing.displayName : name,
     phone: age >= 18 ? phone : undefined,
     neighborhood: organization?.neighborhood ?? "Dhaka",
     organization,
-    interests: [],
+    interests: retry ? existing.interests : [],
+    teenConsent: guardian
+      ? {
+          guardianAccountId: guardian.id,
+          status: "pending",
+          requestedAt: new Date().toISOString(),
+        }
+      : undefined,
     isDemo: true,
   };
   return { account } as const;
@@ -248,7 +352,16 @@ export function readAccounts(storage: Pick<Storage, "getItem">): {
         Array.isArray(a.interests) &&
         typeof a.neighborhood === "string" &&
         ["participant", "guardian", "organizer", "admin"].includes(a.role) &&
-        Number.isFinite(a.age),
+        Number.isFinite(a.age) &&
+        (a.teenConsent === undefined ||
+          (a.teenConsent &&
+            typeof a.teenConsent.guardianAccountId === "string" &&
+            ["pending", "approved", "rejected"].includes(
+              a.teenConsent.status,
+            ) &&
+            Number.isFinite(Date.parse(a.teenConsent.requestedAt)) &&
+            (a.teenConsent.decidedAt === undefined ||
+              Number.isFinite(Date.parse(a.teenConsent.decidedAt))))),
     )
     .map((a: Account) => ({
       ...a,
