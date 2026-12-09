@@ -110,6 +110,23 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
     };
     const markers = page.locator(".activity-map .leaflet-marker-icon");
     // Every result is on the map: grouped markers carry their activity count.
+    // The map is really drawn: sized container, loaded tiles, markers, and app styles over Leaflet's.
+    const mapRendered = async () => {
+      await page.locator(".leaflet-tile-loaded").first().waitFor();
+      const map = await page.evaluate(() => {
+        const container = document.querySelector(".leaflet-container");
+        return {
+          height: container.getBoundingClientRect().height,
+          tiles: document.querySelectorAll(".leaflet-tile-loaded").length,
+          markers: document.querySelectorAll(".leaflet-marker-icon").length,
+          font: getComputedStyle(container).fontFamily,
+        };
+      });
+      assert.ok(map.height > 300, `Map height ${map.height}`);
+      assert.ok(map.tiles > 0, "No map tiles loaded");
+      assert.ok(map.markers > 0, "No map markers");
+      assert.match(map.font, /DM Sans/, "Leaflet CSS overrides app styles");
+    };
     const mapMatchesList = () =>
       page.waitForFunction(() => {
         const count = document.querySelector(
@@ -456,6 +473,7 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
     // WBS 8.1: List/Map toggle, filter and age sync, overlap, persistence and fallbacks.
     await page.getByRole("button", { name: "Map view" }).click();
     await page.waitForURL(/view=map/);
+    await mapRendered();
     await mapMatchesList();
     await visible(page.getByRole("link", { name: "OpenStreetMap" }));
     await visible(page.getByRole("list", { name: "Map legend" }));
@@ -736,7 +754,10 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
           );
         }
         await visit(path);
-        if (path.includes("view=map")) await mapMatchesList();
+        if (path.includes("view=map")) {
+          await mapMatchesList();
+          await mapRendered();
+        }
         if (width === 390 && path === "/") {
           await page.getByRole("button", { name: "Open menu" }).click();
           await visible(
