@@ -35,6 +35,11 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
     });
     await page.clock.setFixedTime(browserDate);
     page.setDefaultTimeout(6000);
+    // Serve OSM tiles from a fixture so runs are deterministic and don't load the public tile server.
+    const tiles = "https://tile.openstreetmap.org/**";
+    const serveTiles = (route) =>
+      route.fulfill({ body: png, contentType: "image/png" });
+    await page.route(tiles, serveTiles);
     const exceptions = [];
     page.on("pageerror", (error) => exceptions.push(error.message));
     const visit = async (path) => {
@@ -103,6 +108,22 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
         );
       else await text(expected || /Demo account created/);
     };
+    const markers = page.locator(".activity-map .leaflet-marker-icon");
+    // Every result is on the map: grouped markers carry their activity count.
+    const mapMatchesList = () =>
+      page.waitForFunction(() => {
+        const count = document.querySelector(
+          ".discovery-results [role=status] strong",
+        )?.textContent;
+        const icons = [
+          ...document.querySelectorAll(".activity-map .leaflet-marker-icon"),
+        ];
+        return (
+          icons.length > 0 &&
+          Number(count) ===
+            icons.reduce((n, icon) => n + (Number(icon.textContent) || 1), 0)
+        );
+      });
     const panel = (name) =>
       page
         .locator(".workflow-panel")
@@ -194,6 +215,25 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
         await submit.click();
         await text("Registration deadline cannot be before today.", form);
         await form.getByLabel("Registration deadline").fill(deadline);
+        // WBS 8.1: click the map to place the venue, drag to adjust, reject invalid input.
+        const picker = form.locator(".location-picker-map");
+        await picker.click({ position: { x: 160, y: 120 } });
+        await text(/Selected location: 23\.\d+, 90\.\d+/, form);
+        const picked = await form.getByLabel("Latitude").inputValue();
+        const box = await picker.locator(".leaflet-marker-icon").boundingBox();
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(box.x + 60, box.y + 70, { steps: 8 });
+        await page.mouse.up();
+        await page.waitForFunction(
+          (value) =>
+            document.querySelector('input[name="latitude"]').value !== value,
+          picked,
+        );
+        await form.getByLabel("Latitude").fill("40.7");
+        await submit.click();
+        await text(/Choose the venue on the map/, form);
+        await picker.click({ position: { x: 200, y: 140 } });
       }
       await submit.click();
       await text(`${name} is pending review.`);
@@ -340,6 +380,9 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
       mimeType: "image/jpeg",
       buffer: Buffer.from(replacement, "base64"),
     });
+    await page.getByLabel("Latitude").fill("23.7701");
+    await page.getByLabel("Longitude").fill("90.448");
+    await text("Selected location: 23.7701, 90.448");
     await page.getByRole("button", { name: "Resubmit for review" }).click();
     await text(`${title} is pending review.`);
     await page.getByLabel("Filter by status").selectOption("published");
@@ -353,10 +396,32 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
     await text("Closed", panel(noSeats));
     await login(addresses.admin);
     await visit("/admin");
-    await approve(title);
+    await pendingCard(title).getByText("Review listing details").click();
+    await text("23.7701, 90.448", pendingCard(title));
+    await pendingCard(title)
+      .getByRole("button", { name: "Approve and publish" })
+      .click();
+    await text(`${title} was published.`);
     await login(addresses.adult);
     await visit("/explore?q=LINOCUT");
     await visible(page.getByRole("link", { name: title, exact: true }));
+    await visit("/explore?view=map&q=LINOCUT");
+    await page.getByTitle(title, { exact: true }).click();
+    const popup = page.locator(".leaflet-popup");
+    for (const fact of [
+      title,
+      "Arts and Music",
+      "8–30",
+      "Fictional Riverside Studio, Aftabnagar",
+      "Paid · ৳150",
+    ])
+      await text(fact, popup);
+    await popup.getByRole("link", { name: "View details" }).click();
+    await page.waitForURL(origin + listing);
+    await visible(page.getByRole("heading", { name: title, exact: true }));
+    await page.goBack();
+    await page.waitForURL(/view=map/);
+    await visible(page.getByTitle(title, { exact: true }));
     await details(full);
     await text("Closed");
     await details(late);
@@ -388,6 +453,81 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
       .getByRole("button", { name: "Clear filters", exact: true })
       .click();
     await page.waitForURL(origin + "/explore");
+    // WBS 8.1: List/Map toggle, filter and age sync, overlap, persistence and fallbacks.
+    await page.getByRole("button", { name: "Map view" }).click();
+    await page.waitForURL(/view=map/);
+    await mapMatchesList();
+    await visible(page.getByRole("link", { name: "OpenStreetMap" }));
+    await visible(page.getByRole("list", { name: "Map legend" }));
+    await page
+      .getByRole("button", { name: "Sports and Fitness", exact: true })
+      .click();
+    await mapMatchesList();
+    assert.ok(
+      await markers.evaluateAll((icons) =>
+        icons.every((icon) => icon.querySelector(".pin-sports")),
+      ),
+    );
+    await page.getByLabel("Dhaka area").selectOption("Mirpur");
+    await mapMatchesList();
+    await page.getByLabel("Activity price").selectOption("free");
+    await page.getByLabel("Day of the week").selectOption("Monday");
+    await text("No activities found just yet.");
+    assert.equal(await markers.count(), 0);
+    await page
+      .getByRole("button", { name: "Clear all filters", exact: true })
+      .click();
+    await page.waitForURL(origin + "/explore?view=map");
+    await mapMatchesList();
+    await page.getByLabel("Search activities").fill("PrInTmAkInG");
+    await mapMatchesList();
+    assert.equal(await markers.count(), 1); // closed and past-deadline copies stay off the map
+    await visible(page.getByTitle(title, { exact: true }));
+    await page.getByLabel("Temporary age override").fill("7");
+    await text("No activities found just yet.");
+    await page.getByLabel("Search activities").fill("");
+    await page.getByLabel("Temporary age override").fill("14");
+    await mapMatchesList();
+    await page.getByTitle("2 activities at this location").click();
+    await text("2 activities share this location.", popup);
+    await text("Junior robotics discovery", popup);
+    await text("Your first webpage", popup);
+    await page.reload();
+    await page.waitForURL(origin + "/explore?view=map");
+    await mapMatchesList();
+    const listingsKey = "active-dhaka:listings:v1";
+    const stored = await page.evaluate(
+      (key) => localStorage.getItem(key),
+      listingsKey,
+    );
+    const basketball = activities.find((a) => a.id === "weekend-basketball");
+    await page.evaluate(
+      ([key, legacy]) =>
+        localStorage.setItem(
+          key,
+          JSON.stringify([...JSON.parse(localStorage.getItem(key)), legacy]),
+        ),
+      [
+        listingsKey,
+        { ...basketball, latitude: undefined, longitude: undefined },
+      ],
+    );
+    await page.reload();
+    await mapMatchesList();
+    await visible(page.getByTitle(basketball.title, { exact: true }));
+    await page.evaluate(
+      ([key, value]) => localStorage.setItem(key, value),
+      [listingsKey, stored],
+    );
+    await page.unroute(tiles);
+    await page.route(tiles, (route) => route.abort());
+    await page.reload();
+    await text(/Map tiles could not load/);
+    await mapMatchesList();
+    await page.getByRole("button", { name: "List view" }).click();
+    await visible(page.getByRole("link", { name: title, exact: true }));
+    await page.unroute(tiles);
+    await page.route(tiles, serveTiles);
     await details(listing);
     await text("90 minutes");
     await text("Riverside Demo Arts");
@@ -434,6 +574,18 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
       .getByLabel("Exploring for")
       .selectOption({ label: "Fia · age 9" });
     await visible(page.getByRole("link", { name: title, exact: true }));
+    await visit("/explore?view=map");
+    await mapMatchesList();
+    await visible(page.getByTitle(title, { exact: true }));
+    await page
+      .getByLabel("Exploring for")
+      .selectOption({ label: "Kite · age 6" });
+    await absent(page.getByTitle(title, { exact: true }));
+    await mapMatchesList();
+    await page
+      .getByLabel("Exploring for")
+      .selectOption({ label: "Fia · age 9" });
+    await visible(page.getByTitle(title, { exact: true }));
     await details(listing);
     await page
       .getByRole("button", { name: `Save ${title}`, exact: true })
@@ -562,6 +714,7 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
       for (const [actor, path] of [
         ["adult", "/"],
         ["adult", "/explore"],
+        ["adult", "/explore?view=map"],
         ["adult", listing],
         ["adult", "/my-activities"],
         ["guardian", "/profile"],
@@ -583,6 +736,7 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
           );
         }
         await visit(path);
+        if (path.includes("view=map")) await mapMatchesList();
         if (width === 390 && path === "/") {
           await page.getByRole("button", { name: "Open menu" }).click();
           await visible(
@@ -633,6 +787,9 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
     await login(addresses.adult);
     await details(listing);
     await text("This activity isn’t available.");
+    await visit("/explore?view=map&q=PrInTmAkInG");
+    await text("No activities found just yet.");
+    assert.equal(await markers.count(), 0);
     await visit("/profile");
     await page.getByRole("button", { name: "Reset Demo Data" }).click();
     await page.getByRole("button", { name: "Restore demo examples" }).click();
@@ -640,9 +797,13 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
     await visible(page.getByRole("link", { name: "Demo login", exact: true }));
     await details(listing);
     await text("This activity isn’t available.");
+    await login(addresses.adult);
+    await visit("/explore?view=map");
+    await mapMatchesList();
+    await absent(page.getByTitle(title, { exact: true }));
     assert.deepEqual(exceptions, []);
     console.log(
-      `Browser acceptance passed for WBS 1.1–6.3 (17 features), plus ${layouts} layout checks, reset, direct URLs and refresh.`,
+      `Browser acceptance passed for WBS 1.1–6.3 (17 features) and 8.1 interactive map, plus ${layouts} layout checks, reset, direct URLs and refresh.`,
     );
   } finally {
     await browser.close();

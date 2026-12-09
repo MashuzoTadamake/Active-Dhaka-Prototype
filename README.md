@@ -16,13 +16,17 @@ npm run preview
 
 The shared public password for the fictional accounts is `ActiveDemo2026`. Pick an example on **Demo login** or create a fictional account using an address such as `name@example.invalid`. Use X placeholders in phone numbers. **Reset Demo Data** in the workspace sidebar restores the starting examples. See [DEMO_GUIDE.md](DEMO_GUIDE.md) for the presentation and [WBS_COMPLIANCE.md](WBS_COMPLIANCE.md) for acceptance evidence.
 
+## Map
+
+The Explore map (WBS 8.1) uses [Leaflet](https://leafletjs.com/) 1.9 and [React Leaflet](https://react-leaflet.js.org/) 5 with OpenStreetMap tiles. It needs no API key, environment variable or backend. The browser loads tiles from `tile.openstreetmap.org`, so the map needs a network connection. List view works offline. Leaflet loads in a separate chunk when Map view or the organizer location picker opens. The browser acceptance script serves tiles from a local fixture, so it doesn’t use the public tile server.
+
 ## Code layout
 
 | Path | Purpose |
 | --- | --- |
 | `src/pages` | Home, discovery, listing details, collections, profiles, organizer and admin dashboards, and demo login/registration. |
-| `src/components` | Shared design components, shell, activity cards and browser demo state. |
-| `src/lib` | Account, listing and discovery rules, collection persistence, and cover storage. |
+| `src/components` | Shared design components, shell, activity cards, the Leaflet map and browser demo state. |
+| `src/lib` | Account, listing, discovery and map placement rules, collection persistence, and cover storage. |
 | `src/data/demo.ts` | Fictional starting listings, organizers and sample interactions. |
 | `tests` | Node assertions and a browser acceptance script. |
 | `public/images` | Local cover images and category defaults. |

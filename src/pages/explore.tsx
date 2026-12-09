@@ -1,10 +1,12 @@
-import { Search, X } from "lucide-react";
+import { lazy, Suspense } from "react";
+import { List, Map as MapIcon, Search, X } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { ActivityCard } from "@/components/activity-card";
 import { PageHeading } from "@/components/page-parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useDemo } from "@/components/demo-context";
+import { MapBoundary } from "@/components/map-boundary";
 import { categories } from "@/data/demo";
 import {
   categoryLabels,
@@ -16,6 +18,10 @@ import {
   type DiscoveryPreferences,
 } from "@/lib/activities";
 import type { CategoryId } from "@/types";
+
+const ActivityMap = lazy(() =>
+  import("@/components/activity-map").then((m) => ({ default: m.ActivityMap })),
+);
 
 const filterKeys = [
   "q",
@@ -45,6 +51,8 @@ export function ExplorePage() {
   const results = discoveryAge ? filterActivities(activities, filters) : [];
   const error = filterError(filters);
   const hasFilters = filterKeys.some((key) => filters[key]);
+  const view = params.get("view") === "map" ? "map" : "list";
+  const clearFilters = () => setParams(view === "map" ? { view } : {});
   const budget = filters.maxFee
     ? Number(filters.maxFee)
     : filters.fee === "free"
@@ -62,7 +70,7 @@ export function ExplorePage() {
     neighborhood: filters.neighborhood || profile.neighborhood,
     budget,
   };
-  function update(key: keyof DiscoveryFilters, value: string) {
+  function update(key: keyof DiscoveryFilters | "view", value: string) {
     setParams(
       (previous) => {
         const next = new URLSearchParams(previous);
@@ -220,7 +228,7 @@ export function ExplorePage() {
           size="sm"
           variant="ghost"
           disabled={!hasFilters}
-          onClick={() => setParams({})}
+          onClick={clearFilters}
         >
           <X />
           Clear filters
@@ -253,8 +261,51 @@ export function ExplorePage() {
               )}
           </select>
         </div>
+        <div className="view-toggle" role="group" aria-label="Results view">
+          <Button
+            size="sm"
+            variant={view === "list" ? "default" : "outline"}
+            aria-pressed={view === "list"}
+            onClick={() => update("view", "")}
+          >
+            <List /> List view
+          </Button>
+          <Button
+            size="sm"
+            variant={view === "map" ? "default" : "outline"}
+            aria-pressed={view === "map"}
+            onClick={() => update("view", "map")}
+          >
+            <MapIcon /> Map view
+          </Button>
+        </div>
       </div>
-      {results.length ? (
+      {results.length && view === "map" ? (
+        <MapBoundary
+          fallback={
+            <div className="empty-state" role="alert">
+              <h2>The map could not load.</h2>
+              <p>Every matching activity is still available in List view.</p>
+              <Button variant="outline" onClick={() => update("view", "")}>
+                Show List view
+              </Button>
+            </div>
+          }
+        >
+          <Suspense
+            fallback={
+              <p className="map-loading" role="status">
+                Loading map…
+              </p>
+            }
+          >
+            <ActivityMap
+              activities={results}
+              exploreSearch={params.toString()}
+            />
+          </Suspense>
+        </MapBoundary>
+      ) : results.length ? (
         <div className="activity-grid">
           {results.map((activity) => (
             <ActivityCard
@@ -275,7 +326,7 @@ export function ExplorePage() {
               : error ||
                 "Try a different keyword, browse by activity type, or clear your filters."}
           </p>
-          <Button variant="outline" onClick={() => setParams({})}>
+          <Button variant="outline" onClick={clearFilters}>
             Clear all filters
           </Button>
         </div>

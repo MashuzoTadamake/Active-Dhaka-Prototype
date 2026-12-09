@@ -25,6 +25,9 @@ export interface Activity {
   description: string;
   neighborhood: string;
   venue?: string;
+  /** Venue location; missing or outside Dhaka falls back to the area centre on the map. */
+  latitude?: number;
+  longitude?: number;
   startsAt: string;
   endsAt: string;
   fee: number;

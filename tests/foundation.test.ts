@@ -51,6 +51,7 @@ import {
   profileActivityStorageKey,
 } from "../src/lib/activity-state.ts";
 import { organizerInformation } from "../src/lib/demo-role.ts";
+import { activityPosition, areaCentres, mapGroups } from "../src/lib/map.ts";
 
 test("fictional fixtures are coherent and cover the requested content", () => {
   assert.equal(activities.length, 15);
@@ -658,5 +659,109 @@ test("WBS discovery sorts with deadline tie-breaks and combines stipend and week
   assert.equal(
     filterActivities(listings, { fee: "stipend", day: "Thursday" }).length,
     0,
+  );
+});
+
+test("WBS 8.1 map places listings by venue, area centre fallback, and shared location", () => {
+  const published = filterActivities(activities);
+  assert.ok(published.length > 0);
+  for (const activity of published)
+    assert.equal(activityPosition(activity)?.exact, true, activity.id);
+  const area = { neighborhood: " dhanmondi " };
+  for (const [latitude, longitude] of [
+    [undefined, undefined],
+    [Number.NaN, 90.4],
+    [0, 0],
+    [23.8, 91.5],
+    ["23.8", "90.4"],
+  ])
+    assert.deepEqual(
+      activityPosition({ ...area, latitude, longitude } as never),
+      { point: areaCentres.dhanmondi, exact: false },
+    );
+  assert.equal(activityPosition({ neighborhood: "Tejgaon" }), null);
+  const { groups, unplaced } = mapGroups([
+    ...published,
+    {
+      ...published[0],
+      id: "no-location",
+      neighborhood: "Tejgaon",
+      latitude: undefined,
+    },
+  ]);
+  assert.deepEqual(
+    unplaced.map((a) => a.id),
+    ["no-location"],
+  );
+  const shared = groups.find((g) => g.activities.length > 1)!;
+  assert.deepEqual(shared.activities.map((a) => a.id).sort(), [
+    "junior-robotics",
+    "uttara-web",
+  ]);
+  assert.equal(
+    groups.reduce((n, g) => n + g.activities.length, 0),
+    published.length,
+  );
+  // Map markers come from the same filtered results as the list.
+  const teen = filterActivities(activities, {
+    age: "15",
+    category: "learning",
+  });
+  assert.deepEqual(
+    mapGroups(teen)
+      .groups.flatMap((g) => g.activities.map((a) => a.id))
+      .sort(),
+    teen.map((a) => a.id).sort(),
+  );
+});
+
+test("WBS 8.1 organizer coordinates validate, save, and survive legacy storage", () => {
+  const form = new FormData();
+  for (const [key, value] of Object.entries({
+    title: "Mapped sample class",
+    description: "A fictional session",
+    category: "arts",
+    neighborhood: "Badda",
+    venue: "Sample studio",
+    startsAt: "2030-02-02T11:00",
+    endsAt: "2030-02-02T13:00",
+    minAge: "8",
+    maxAge: "30",
+    costType: "Free",
+  }))
+    form.set(key, value);
+  assert.equal(parseListingForm(form).activity!.latitude, undefined);
+  for (const [lat, lng] of [
+    ["23.78", ""],
+    ["abc", "90.4"],
+    ["40.7", "-74"],
+  ]) {
+    form.set("latitude", lat);
+    form.set("longitude", lng);
+    assert.match(parseListingForm(form).error!, /map/);
+  }
+  form.set("latitude", "23.7812345678");
+  form.set("longitude", "90.4261");
+  const pending = parseListingForm(form).activity!;
+  assert.deepEqual([pending.latitude, pending.longitude], [23.781235, 90.4261]);
+  const edited = parseListingForm(form, pending).activity!;
+  assert.equal(edited.id, pending.id);
+  const stored = readListingChanges({
+    getItem: () => JSON.stringify([reviewListing(edited, "published")]),
+  });
+  assert.deepEqual(
+    mapGroups(filterActivities(mergeListings(stored), { q: "Mapped sample" }))
+      .groups[0].point,
+    [23.781235, 90.4261],
+  );
+  // A seed listing saved before map support keeps its seeded venue location.
+  const seed = activities.find((a) => a.id === "weekend-basketball")!;
+  const legacy = { ...seed, latitude: undefined, longitude: undefined };
+  const merged = mergeListings(
+    readListingChanges({ getItem: () => JSON.stringify([legacy]) }),
+  ).find((a) => a.id === seed.id)!;
+  assert.deepEqual(
+    [merged.latitude, merged.longitude],
+    [seed.latitude, seed.longitude],
   );
 });

@@ -151,6 +151,8 @@ Off-white `background` is the main canvas, `hero-surface` is its warmer large-ar
 
 Category icons and listing badges have existing muted category-specific tints; reuse their source styles when adding those categories. Workspace status pills also carry a written status, so color is never their sole meaning. Sidecar tonal ramps are preview aids, not additional shipping color tokens.
 
+Map markers use one saturated pin colour per activity type (`.pin-*` in `index.css`), shared by the legend swatches and the popup type label. Markers sharing one location use the primary teal and show the count. The legend and popup always name the type, so colour is never the only cue.
+
 ## Typography
 
 Both families are self-hosted. Use Manrope for headings and the brand; DM Sans for body copy, controls, navigation, and metadata. The frontmatter records the default observed roles, not an exhaustive size scale.
