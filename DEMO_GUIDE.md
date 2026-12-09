@@ -40,7 +40,8 @@ To start over, open a workspace such as **My activities**, choose **Reset Demo D
 
 Use one to two minutes after step 11. This needs an internet connection for the OpenStreetMap tiles.
 
-1. As the adult participant, open **Explore activities** and choose **Map view**. The map opens on Dhaka with colour-coded markers and a legend. Zoom and drag to show it is interactive.
+1. Signed out, open **Explore activities** and choose **Map view**. Anyone can use it. Without a guest age it shows every listing. Enter an age to show only those that fit. Zoom and drag, then tap an area pill such as **Uttara** and **Reset Dhaka view**.
+1. On a wide screen, choose **Split view**. Hover a card to see its pin highlight and bounce. Select a pin to fly to it and highlight its card.
 2. Choose **Arts and Music**, then **Aftabnagar**. The markers update with the result count. **Clear filters** keeps the map open.
 3. Set **Temporary age override** to 14. The two Uttara listings at the fictional Curiosity Lab share one marker labelled **2**. Open it to show both, then choose **Use profile age**.
 4. Open the **Riverside Printmaking Workshop** marker. Point out the cover, type, ages, venue, date, and cost, then choose **View details**. Use the browser Back button to return to the map.

@@ -110,6 +110,23 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
     };
     const markers = page.locator(".activity-map .leaflet-marker-icon");
     // Every result is on the map: grouped markers carry their activity count.
+    // The map is really drawn: sized container, loaded tiles, markers, and app styles over Leaflet's.
+    const mapRendered = async () => {
+      await page.locator(".leaflet-tile-loaded").first().waitFor();
+      const map = await page.evaluate(() => {
+        const container = document.querySelector(".leaflet-container");
+        return {
+          height: container.getBoundingClientRect().height,
+          tiles: document.querySelectorAll(".leaflet-tile-loaded").length,
+          markers: document.querySelectorAll(".leaflet-marker-icon").length,
+          font: getComputedStyle(container).fontFamily,
+        };
+      });
+      assert.ok(map.height > 350, `Map height ${map.height}`);
+      assert.ok(map.tiles > 0, "No map tiles loaded");
+      assert.ok(map.markers > 0, "No map markers");
+      assert.match(map.font, /DM Sans/, "Leaflet CSS overrides app styles");
+    };
     const mapMatchesList = () =>
       page.waitForFunction(() => {
         const count = document.querySelector(
@@ -250,6 +267,13 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
     await visible(page.locator(".featured-section .activity-card"));
     await page.reload();
     assert.equal(await page.getByLabel("Guest age").inputValue(), "");
+    // WBS 8.1: the map is public. A guest with no login and no age sees every listing on it.
+    await visit("/explore");
+    await text(/Showing activities for every age/);
+    await page.getByRole("button", { name: "Map view" }).click();
+    await page.waitForURL(/view=map/);
+    await mapRendered();
+    await mapMatchesList();
     await visit("/admin");
     await text(/Log in as the demo administrator/);
     await registration({
@@ -411,7 +435,7 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
     for (const fact of [
       title,
       "Arts and Music",
-      "8–30",
+      "Ages 8–30",
       "Fictional Riverside Studio, Aftabnagar",
       "Paid · ৳150",
     ])
@@ -454,6 +478,35 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
       .click();
     await page.waitForURL(origin + "/explore");
     // WBS 8.1: List/Map toggle, filter and age sync, overlap, persistence and fallbacks.
+    await page.getByRole("button", { name: "Map view" }).click();
+    await page.waitForURL(/view=map/);
+    await mapRendered();
+    await mapMatchesList();
+    // Split view: hovering a card highlights its pin; clicking a pin highlights its card.
+    await page.getByRole("button", { name: "Split view" }).click();
+    await page.waitForURL(/view=split/);
+    await mapRendered();
+    await page.locator(".map-card-slot").first().hover();
+    await visible(page.locator(".map-marker.is-active"));
+    await page.mouse.move(0, 0);
+    await absent(page.locator(".map-marker.is-active"));
+    await page.getByTitle(title, { exact: true }).click();
+    await visible(
+      page.locator(
+        `.map-card-slot.is-map-active[data-activity-id="${listing.split("/").pop()}"]`,
+      ),
+    );
+    const areaPill = (name) =>
+      page
+        .getByRole("group", { name: "Zoom map to an area" })
+        .getByRole("button", { name, exact: true });
+    await areaPill("Uttara").click();
+    assert.equal(await areaPill("Uttara").getAttribute("aria-pressed"), "true");
+    await page.getByRole("button", { name: "Reset Dhaka view" }).click();
+    assert.equal(
+      await areaPill("All Dhaka").getAttribute("aria-pressed"),
+      "true",
+    );
     await page.getByRole("button", { name: "Map view" }).click();
     await page.waitForURL(/view=map/);
     await mapMatchesList();
@@ -715,6 +768,7 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
         ["adult", "/"],
         ["adult", "/explore"],
         ["adult", "/explore?view=map"],
+        ["adult", "/explore?view=split"],
         ["adult", listing],
         ["adult", "/my-activities"],
         ["guardian", "/profile"],
@@ -736,7 +790,10 @@ const dob = (age) => `${browserDate.getFullYear() - age}-02-01`;
           );
         }
         await visit(path);
-        if (path.includes("view=map")) await mapMatchesList();
+        if (path.includes("view=")) {
+          await mapMatchesList();
+          await mapRendered();
+        }
         if (width === 390 && path === "/") {
           await page.getByRole("button", { name: "Open menu" }).click();
           await visible(

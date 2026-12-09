@@ -1,5 +1,5 @@
-import { lazy, Suspense } from "react";
-import { List, Map as MapIcon, Search, X } from "lucide-react";
+import { lazy, Suspense, useState } from "react";
+import { Columns2, List, Map as MapIcon, Search, X } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { ActivityCard } from "@/components/activity-card";
 import { PageHeading } from "@/components/page-parts";
@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useDemo } from "@/components/demo-context";
 import { MapBoundary } from "@/components/map-boundary";
+import { mapGroups } from "@/lib/map";
 import { categories } from "@/data/demo";
 import {
   categoryLabels,
@@ -48,11 +49,29 @@ export function ExplorePage() {
     filterKeys.map((key) => [key, params.get(key) ?? ""]),
   );
   filters.age = discoveryAge;
-  const results = discoveryAge ? filterActivities(activities, filters) : [];
+  // Without an age (a guest before entering one), Explore and its map show every age.
+  const results = filterActivities(activities, filters);
   const error = filterError(filters);
   const hasFilters = filterKeys.some((key) => filters[key]);
-  const view = params.get("view") === "map" ? "map" : "list";
-  const clearFilters = () => setParams(view === "map" ? { view } : {});
+  const viewParam = params.get("view");
+  const view =
+    viewParam === "map" || viewParam === "split" ? viewParam : "list";
+  const clearFilters = () => setParams(view === "list" ? {} : { view });
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const mapped = results.length - mapGroups(results).unplaced.length;
+  function selectFromMap(id: string) {
+    setActiveId(id);
+    if (view === "split")
+      document
+        .querySelector(`[data-activity-id="${CSS.escape(id)}"]`)
+        ?.scrollIntoView({
+          block: "nearest",
+          behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
+            .matches
+            ? "auto"
+            : "smooth",
+        });
+  }
   const budget = filters.maxFee
     ? Number(filters.maxFee)
     : filters.fee === "free"
@@ -61,7 +80,7 @@ export function ExplorePage() {
         ? lowCostLimit
         : undefined;
   const preferences: DiscoveryPreferences = {
-    age: profile.age,
+    age: discoveryAge ? profile.age : undefined,
     interests:
       filters.category && Object.hasOwn(categoryLabels, filters.category)
         ? [filters.category as CategoryId]
@@ -186,7 +205,7 @@ export function ExplorePage() {
         <p id="discovery-help" className="discovery-help">
           {discoveryAge
             ? `Showing matches for age ${discoveryAge}${ageOverride ? " (temporary age)" : ""}. Participation uses the profile’s actual age.`
-            : "Enter a guest age above to see matches."}{" "}
+            : "Showing activities for every age. Enter a guest age above to see only those that fit."}{" "}
           Dates use Dhaka time.
         </p>
         {error && (
@@ -261,51 +280,33 @@ export function ExplorePage() {
               )}
           </select>
         </div>
-        <div className="view-toggle" role="group" aria-label="Results view">
-          <Button
-            size="sm"
-            variant={view === "list" ? "default" : "outline"}
-            aria-pressed={view === "list"}
-            onClick={() => update("view", "")}
-          >
-            <List /> List view
-          </Button>
-          <Button
-            size="sm"
-            variant={view === "map" ? "default" : "outline"}
-            aria-pressed={view === "map"}
-            onClick={() => update("view", "map")}
-          >
-            <MapIcon /> Map view
-          </Button>
+        <div className="view-switch" role="group" aria-label="Results view">
+          {(
+            [
+              ["list", List, "List view", results.length],
+              ["map", MapIcon, "Map view", mapped],
+              ["split", Columns2, "Split view", null],
+            ] as const
+          ).map(([id, Icon, label, count]) => (
+            <button
+              key={id}
+              type="button"
+              className={`view-switch-option view-${id}`}
+              aria-pressed={view === id}
+              onClick={() => update("view", id === "list" ? "" : id)}
+            >
+              <Icon size={15} aria-hidden="true" />
+              {label}
+              {count !== null && (
+                <span className="view-switch-count" aria-hidden="true">
+                  {count}
+                </span>
+              )}
+            </button>
+          ))}
         </div>
       </div>
-      {results.length && view === "map" ? (
-        <MapBoundary
-          fallback={
-            <div className="empty-state" role="alert">
-              <h2>The map could not load.</h2>
-              <p>Every matching activity is still available in List view.</p>
-              <Button variant="outline" onClick={() => update("view", "")}>
-                Show List view
-              </Button>
-            </div>
-          }
-        >
-          <Suspense
-            fallback={
-              <p className="map-loading" role="status">
-                Loading map…
-              </p>
-            }
-          >
-            <ActivityMap
-              activities={results}
-              exploreSearch={params.toString()}
-            />
-          </Suspense>
-        </MapBoundary>
-      ) : results.length ? (
+      {!results.length ? null : view === "list" ? (
         <div className="activity-grid">
           {results.map((activity) => (
             <ActivityCard
@@ -317,14 +318,66 @@ export function ExplorePage() {
           ))}
         </div>
       ) : (
+        <div className={`explore-${view}`}>
+          {view === "split" && (
+            <div className="activity-grid explore-split-list">
+              {results.map((activity) => (
+                <div
+                  key={activity.id}
+                  data-activity-id={activity.id}
+                  className={`map-card-slot${activeId === activity.id ? " is-map-active" : ""}`}
+                  onMouseEnter={() => setActiveId(activity.id)}
+                  onMouseLeave={() => setActiveId(null)}
+                  onFocus={() => setActiveId(activity.id)}
+                >
+                  <ActivityCard
+                    activity={activity}
+                    preferences={preferences}
+                    exploreSearch={params.toString()}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="explore-map-pane">
+            <MapBoundary
+              fallback={
+                <div className="empty-state" role="alert">
+                  <h2>The map could not load.</h2>
+                  <p>
+                    Every matching activity is still available in List view.
+                  </p>
+                  <Button variant="outline" onClick={() => update("view", "")}>
+                    Show List view
+                  </Button>
+                </div>
+              }
+            >
+              <Suspense
+                fallback={
+                  <p className="map-loading" role="status">
+                    Loading map…
+                  </p>
+                }
+              >
+                <ActivityMap
+                  activities={results}
+                  exploreSearch={params.toString()}
+                  activeId={activeId}
+                  onSelect={selectFromMap}
+                />
+              </Suspense>
+            </MapBoundary>
+          </div>
+        </div>
+      )}
+      {results.length ? null : (
         <div className="empty-state">
           <Search size={30} />
           <h2>No activities found just yet.</h2>
           <p>
-            {!discoveryAge
-              ? "Enter a guest age above to browse sample activities."
-              : error ||
-                "Try a different keyword, browse by activity type, or clear your filters."}
+            {error ||
+              "Try a different keyword, browse by activity type, or clear your filters."}
           </p>
           <Button variant="outline" onClick={clearFilters}>
             Clear all filters
